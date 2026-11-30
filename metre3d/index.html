@@ -1930,6 +1930,9 @@ body.noscroll{overflow:hidden}
     const zr0 = res.zRefB != null ? res.zRefB : res.tRef, combP = extra.combles === 'partiels' && pitched.length > 0;
     const Hc = combP ? (isFinite(extra.plafZ) ? zr0 + extra.plafZ : Math.max(...pitched.map((p) => p.zmin))) : null;
     if (combP) res.plafHc = Hc;
+    // combles partiels : toits exclus du faux-plafond (p. ex. aile plus basse, entièrement chauffée)
+    const plafOff = new Set(combP ? (extra.plafOff || []) : []);
+    const panAt = (x, y) => { let best = -1, bz = -Infinity; res.pans.forEach((p, i) => (p.faces || []).forEach((f) => { if (!pointInRing(x, y, f)) return; const pl = planeZ(f), z = pl ? pl.z(x, y) : -Infinity; if (z > bz) { bz = z; best = i; } })); return best; };
     // découpe par niveaux (étages d'isolation différente) : cotes saisies, même référence que la base de l'enveloppe
     const zr = res.zRefB != null ? res.zRefB : res.tRef, cuts = (extra.cuts || []).filter((x) => x && isFinite(x.z)).map((x) => ({ z: zr + x.z, name: x.name || '', off: x.off || [] })).sort((a, c) => a.z - c.z);
     const zoneOf = (zm) => { let k = 0; cuts.forEach((x, j) => { if (zm >= x.z) k = j + 1; }); return k; };
@@ -1987,13 +1990,24 @@ body.noscroll{overflow:hidden}
         const R = rects.map(([s0, s1, za, zb]) => [[[s0, za], [s1, za], [s1, zb], [s0, zb], [s0, za]]]), rect = R.length === 1 ? R[0] : PC.union(...R);
         {
         [['hs', above], ['ent', below]].forEach(([ter, reg]) => {
-          const poly = PC.intersection(U, rect, [reg]), A = mpArea(poly); if (A < (vj != null || zone != null ? 0.005 : 0.05)) return;
+          const poly = PC.intersection(U, rect, [reg]); let A = mpArea(poly); if (A < (vj != null || zone != null ? 0.005 : 0.05)) return;
           let depth = 0; if (ter === 'ent') poly.forEach((pg) => pg[0].forEach(([s, z]) => { depth = Math.max(depth, interpT(t, s) - z); }));
           const terT = depth > 2 ? 'Contre terrain >2 m' : 'Contre terrain ≤ 2 m';
           const def = band === 'bas' ? (ss === 'chauffé' ? (e.split ? 'Contre chauffé' : ter === 'hs' ? 'Mur extérieur' : terT) : OUT)
             : e.split ? (band === 'pignon' && (combNC || combP) ? OUT : 'Contre chauffé')
             : band === 'pignon' ? (combNC || combP ? OUT : 'Mur extérieur') : (ter === 'hs' ? 'Mur extérieur' : terT);
           const key = `M|${i}|${band}|${ter}` + (zone != null ? `|z${zone}` : '') + (vj != null ? `|v${vj}` : '') + (g ? '|g' : '');
+          if (combP && plafOff.size && band === 'pignon' && def === OUT) {   // sous un toit non coupé par le faux-plafond : mur chauffé
+            let s0 = Infinity, s1 = -Infinity; poly.forEach((pg) => pg[0].forEach(([sv]) => { s0 = Math.min(s0, sv); s1 = Math.max(s1, sv); }));
+            const iv = []; const N = Math.max(2, Math.ceil((s1 - s0) / 0.25));
+            for (let k = 0; k < N; k++) { const sa = s0 + (s1 - s0) * k / N, sb = s0 + (s1 - s0) * (k + 1) / N, sm = (sa + sb) / 2, x = e.p1[0] + e.u[0] * sm - e.n[0] * 0.3, y = e.p1[1] + e.u[1] * sm - e.n[1] * 0.3, w = plafOff.has(panAt(x, y));
+              if (w) { if (iv.length && Math.abs(iv[iv.length - 1][1] - sa) < 1e-6) iv[iv.length - 1][1] = sb; else iv.push([sa, sb]); } }
+            if (iv.length) { let warm = []; try { warm = PC.intersection(poly, PC.union(...iv.map(([a, b]) => [[[a - 0.01, -big], [b + 0.01, -big], [b + 0.01, big], [a - 0.01, big], [a - 0.01, -big]]]))); } catch (err) { warm = []; }
+              const Aw = mpArea(warm);
+              if (Aw > 0.05) { const kw = key + '|w', dw = e.split ? 'Contre chauffé' : 'Mur extérieur', nw = nm(kw);
+                P.push({ key: kw, kind: 'mur', edge: i, band, ter, orientation: e.orientation, poly: warm, area: Aw, depth, def: dw, type: adj[kw] || dw, zone: nw, custom: !!nw, vpart: vj,
+                  label: `Mur ${e.orientation} n°${i + 1} — sous un toit sans faux-plafond (chauffé)` });
+                let cold = []; try { cold = PC.difference(poly, warm); } catch (err) { cold = []; } const Ac = mpArea(cold); if (Ac < 0.05) return; poly.length = 0; poly.push(...cold); A = Ac; } } }
           const zz = zone != null ? zoneName(zone) : null, [vn, vU] = vj != null && !vAll ? vName(vj) : [null, false];
           const zn = [zz, vn].filter(Boolean).join(' – ') || null, name = nm(key, zn);
           P.push({ key, kind: 'mur', edge: i, band, ter, orientation: e.orientation, poly, area: A, depth, def, type: adj[key] || def, zone: name, custom: !!(name && (name !== zn || vU)), vpart: vj,
@@ -2042,7 +2056,7 @@ body.noscroll{overflow:hidden}
     res.pans.forEach((p, i) => { if (!(p.A >= 0.05)) return;               // pan entièrement hors emprise (débord de toit)
       const flat = p.az == null || p.tilt <= 3, key = `T|${i}`, def = combNC && !flat ? OUT : flat ? 'Toit plat / terrasse' : 'Toit en pente', o = flat ? 'Horiz' : sector(p.az);
       const lab0 = flat ? 'Toit plat' : `Pan de toit ${o} (${fmt(p.tilt, 0)}°)`, parts = roofSplit(res, extra, i);
-      if (combP && !flat && p.faces) {
+      if (combP && !flat && p.faces && !plafOff.has(i)) {
         const base = parts || [{ sig: null, area: p.A, polys: p.faces.map((f) => { const pl = planeZ(f); return pl ? { mp: [[[...f.map((q) => [q[0], q[1]]), [f[0][0], f[0][1]]]]], n: pl.n, p0: pl.p0 } : null; }).filter(Boolean) }];
         base.forEach((r, k) => { const [lo, hi] = hSplit(r.polys), k0 = r.sig == null ? key : `T|${i}|r${r.sig}`, zn = r.sig == null ? null : `partie ${k + 1}`;
           if (lo.area > 0.05) { const name = nm(k0, zn); P.push({ key: k0, kind: 'toit', pan: i, orientation: o, area: lo.area, def, type: adj[k0] || def, zone: name, custom: !!(name && name !== zn), rpolys: lo.polys, label: `${lab0}${name ? ' — ' + name : ''} — sous le faux-plafond (chauffé)` }); }
@@ -2095,6 +2109,14 @@ body.noscroll{overflow:hidden}
       P.push({ key, kind: 'sol', orientation: 'Horiz', area: o.area, z: o.z, poly2d: o.poly, def, type: adj[key] || def, zone: nm(key), custom: !!nm(key),
         label: `Plancher sur l'extérieur (porte-à-faux, passage couvert, loggia), ${fmt(o.z - (res.tRef != null ? res.tRef : 0))} m sur le terrain moyen` });
     });
+    // murs du bas mis « hors enveloppe » à la main (coupe horizontale) : le sol monte au bas des murs chauffés (plancher du rez)
+    if (zCut == null && !((res.extru && res.extru.ssParts) || []).length) {
+      const zmin = (p) => { let z = Infinity; p.poly.forEach((pg) => pg[0].forEach(([, v]) => { z = Math.min(z, v); })); return z; }, zmax = (p) => { let z = -Infinity; p.poly.forEach((pg) => pg[0].forEach(([, v]) => { z = Math.max(z, v); })); return z; };
+      const W = P.filter((p) => p.kind === 'mur' && p.edge >= 0 && p.poly && p.poly.length), Win = W.filter((p) => p.type !== OUT);
+      if (Win.length) { const L = Math.min(...Win.map(zmin)), low = W.filter((p) => p.type === OUT && zmax(p) <= L + 0.05);
+        if (low.length && low.reduce((a, p) => a + p.area, 0) > 1) P.filter((p) => p.kind === 'sol' && /^S\|0/.test(p.key) && p.z < L - 0.3).forEach((p) => {
+          p.z = L; const d = 'Contre non-chauffé (Ssol sous terre) (non isolé et/ou non étanche à l\'air)'; if (!adj[p.key]) { p.def = d; p.type = d; } else p.def = d;
+          p.label = `Plancher du rez (bas des murs chauffés, ${fmt(L - (res.tRef != null ? res.tRef : L))} m / terrain moyen) — sur sous-sol / vide hors enveloppe`; }); } }
     // extensions non chauffées : partie de façade couverte par l'extension = « contre non chauffé » (morceau à part)
     ((res.extru && res.extru.items) || []).filter((it) => it.kind === 'ext' && !it.chauffe).forEach((it) => {
       const fpR = res.edges.map((e) => e.p1), zf = extZ(it, fpR);
@@ -4993,11 +5015,15 @@ function renderDecomp(){
         ${!oneLine && ln1 && ln1.keys.length > 1 && ps.every((p) => DC.lineOf.get(p.key) === ln1) ? `<button type="button" class="ghost sm" id="d3-line">Tout l'élément ${esc(ln1.code)} (${ln1.keys.length} morceaux)</button>` : ''}
         ${ps.length === 1 && ps[0].kind === 'mur' ? `<button type="button" class="ghost sm" id="d3-all">Toute la façade ${esc(ps[0].orientation)} (même partie)</button>` : ''}
         ${ps.length === 1 && ps[0].zone ? `<button type="button" class="ghost sm" id="d3-zone">Tous les murs « ${esc(ps[0].zone)} »</button>` : ''}
+        ${S.extra.combles === 'partiels' && ps.every((p) => p.kind === 'toit' && p.pan != null) ? (() => { const off = new Set(S.extra.plafOff || []), all = ps.every((p) => off.has(p.pan));
+          return `<button type="button" class="ghost sm" id="d3-plafoff" title="Combles partiels : ce toit est-il coupé par le faux-plafond ?">${all ? '✂ Couper ce toit au faux-plafond' : 'Ne pas couper ce toit (chauffé jusqu\'au toit)'}</button>`; })() : ''}
         <button type="button" class="ghost sm" id="d3-def">Type par défaut</button><button type="button" class="ghost sm" id="d3-clear">Désélectionner</button></div>`;
     if($('d3-type')) $('d3-type').onchange = (e) => setType(ps, e.target.value);
     $('d3-name').onchange = (e) => applyName(ps.map((p) => p.key), e.target.value);
     if($('d3-all')) $('d3-all').onclick = () => { const p = ps[0]; T3.sel = DC.pieces.filter((q) => q.kind === 'mur' && q.orientation === p.orientation && q.band === p.band && q.ter === p.ter && q.zone === p.zone).map((q) => q.key); build3D(); };
     if($('d3-line')) $('d3-line').onclick = () => { T3.sel = ln1.keys.slice(); build3D(); };
+    if($('d3-plafoff')) $('d3-plafoff').onclick = () => { const off = new Set(S.extra.plafOff || []), pans = [...new Set(ps.map((p) => p.pan))], all = pans.every((i) => off.has(i));
+      pans.forEach((i) => { if(all) off.delete(i); else off.add(i); }); S.extra.plafOff = [...off]; T3.sel = []; complementsChanged(); };
     if($('d3-zone')) $('d3-zone').onclick = () => { const z = ps[0].zone; T3.sel = DC.pieces.filter((q) => q.kind === 'mur' && q.zone === z).map((q) => q.key); build3D(); };
     $('d3-def').onclick = () => { ps.forEach((p) => { delete (S.extra.adj || {})[p.key]; }); complementsChanged(); };
     $('d3-clear').onclick = () => { T3.sel = []; build3D(); };
