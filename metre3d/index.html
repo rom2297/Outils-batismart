@@ -2116,14 +2116,35 @@ body.noscroll{overflow:hidden}
       P.push({ key, kind: 'sol', orientation: 'Horiz', area: o.area, z: o.z, poly2d: o.poly, def, type: adj[key] || def, zone: nm(key), custom: !!nm(key),
         label: `Plancher sur l'extérieur (porte-à-faux, passage couvert, loggia), ${fmt(o.z - (res.tRef != null ? res.tRef : 0))} m sur le terrain moyen` });
     });
-    // murs du bas mis « hors enveloppe » à la main (coupe horizontale) : le sol monte au bas des murs chauffés (plancher du rez)
+    // murs du bas mis « hors enveloppe » à la main (coupe horizontale, zone) : chaque partie de sol monte au bas des murs chauffés qui la bordent
+    // (plancher du rez sur garage / sous-sol / zone non chauffée) et passe en « contre non-chauffé »
     if (zCut == null && !((res.extru && res.extru.ssParts) || []).length) {
       const zmin = (p) => { let z = Infinity; p.poly.forEach((pg) => pg[0].forEach(([, v]) => { z = Math.min(z, v); })); return z; }, zmax = (p) => { let z = -Infinity; p.poly.forEach((pg) => pg[0].forEach(([, v]) => { z = Math.max(z, v); })); return z; };
-      const W = P.filter((p) => p.kind === 'mur' && p.edge >= 0 && p.poly && p.poly.length), Win = W.filter((p) => p.type !== OUT);
-      if (Win.length) { const L = Math.min(...Win.map(zmin)), low = W.filter((p) => p.type === OUT && zmax(p) <= L + 0.05);
-        if (low.length && low.reduce((a, p) => a + p.area, 0) > 1) P.filter((p) => p.kind === 'sol' && /^S\|0/.test(p.key) && p.z < L - 0.3).forEach((p) => {
-          p.z = L; const d = 'Contre non-chauffé (Ssol sous terre) (non isolé et/ou non étanche à l\'air)'; if (!adj[p.key]) { p.def = d; p.type = d; } else p.def = d;
-          p.label = `Plancher du rez (bas des murs chauffés, ${fmt(L - (res.tRef != null ? res.tRef : L))} m / terrain moyen) — sur sous-sol / vide hors enveloppe`; }); } }
+      const W = P.filter((p) => p.kind === 'mur' && p.edge >= 0 && p.poly && p.poly.length).map((p) => { const e = res.edges[p.edge]; let sm = 0, n = 0; p.poly.forEach((pg) => pg[0].forEach(([sv]) => { sm += sv; n++; })); sm /= n || 1;
+        return { p, x: e.p1[0] + e.u[0] * sm - e.n[0] * 0.3, y: e.p1[1] + e.u[1] * sm - e.n[1] * 0.3 }; });
+      P.filter((q) => q.kind === 'sol' && /^S\|0/.test(q.key)).forEach((q) => {
+        const ring = q.poly2d && q.poly2d[0], Wq = W.filter((w) => !ring || pointInRing(w.x, w.y, ring)).map((w) => w.p), Win = Wq.filter((p) => p.type !== OUT); if (!Win.length) return;
+        const L = Math.min(...Win.map(zmin)), low = Wq.filter((p) => p.type === OUT && zmax(p) <= L + 0.05);
+        if (!low.length || low.reduce((a, p) => a + p.area, 0) <= 1 || !(q.z < L - 0.3)) return;
+        q.z = L; const d = 'Contre non-chauffé (Ssol sous terre) (non isolé et/ou non étanche à l\'air)'; q.def = d; if (!adj[q.key]) q.type = d;
+        q.label = `${q.zone ? q.zone + ' — ' : ''}Plancher au bas des murs chauffés (${fmt(L - (res.tRef != null ? res.tRef : L))} m / terrain moyen) — sur local hors enveloppe`; });
+      // partie de sol dont tous les murs sont hors enveloppe : hors enveloppe aussi
+      P.filter((q) => q.kind === 'sol' && /^S\|0\|r/.test(q.key) && q.poly2d).forEach((q) => { const Wq = W.filter((w) => pointInRing(w.x, w.y, q.poly2d[0])).map((w) => w.p);
+        if (Wq.length && Wq.every((p) => p.type === OUT)) { q.def = OUT; if (!adj[q.key]) q.type = OUT; } });
+      // mur de séparation entre une partie chauffée et une partie hors enveloppe (ligne de zone) : contre non chauffé
+      const SP = P.filter((q) => q.kind === 'sol' && /^S\|0\|r/.test(q.key) && q.poly2d);
+      if (SP.length > 1) roofLinks(res, extra).forEach((l, k) => { const dx = l.B[0] - l.A[0], dy = l.B[1] - l.A[1], Ln = Math.hypot(dx, dy); if (Ln < 0.3) return;
+        const u = [dx / Ln, dy / Ln], nv = [-u[1], u[0]], mid = [(l.A[0] + l.B[0]) / 2, (l.A[1] + l.B[1]) / 2];
+        const side = (sg) => SP.find((q) => pointInRing(mid[0] + nv[0] * sg * 0.3, mid[1] + nv[1] * sg * 0.3, q.poly2d[0]));
+        const qa = side(1), qb = side(-1); if (!qa || !qb || (qa.type === OUT) === (qb.type === OUT)) return;
+        const hot = qa.type === OUT ? qb : qa, sg = qa.type === OUT ? 1 : -1, z0 = hot.z, cap = combP ? Hc : combNC && zEave != null ? zEave : Infinity, N = Math.max(2, Math.ceil(Ln / 0.25)), top = [];
+        for (let j = 0; j <= N; j++) { const t = Ln * j / N, x = l.A[0] + u[0] * t, y = l.A[1] + u[1] * t; let zr = -Infinity;
+          res.pans.forEach((pp) => (pp.faces || []).forEach((f) => { if (!pointInRing(x, y, f)) return; const pl = planeZ(f); if (pl) zr = Math.max(zr, pl.z(x, y)); }));
+          if (!isFinite(zr)) zr = zEave != null ? zEave : z0; top.push([t, Math.max(z0, Math.min(zr, cap))]); }
+        const ring = [[0, z0], [Ln, z0], ...top.slice().reverse(), [0, z0]], A = mpArea([[ring]]); if (A < 0.5) return;
+        const key = `M|l${k}`, def = 'Contre non chauffé (non iso. e/o non étanch. à l\'air)', o2 = sector(azimuth(nv[0] * sg, nv[1] * sg)), name = nm(key);
+        P.push({ key, kind: 'mur', edge: -1, band: 'ressaut', ter: 'hs', orientation: o2, plane: { poly: [[ring]], o: [l.A[0], l.A[1]], t: u }, area: A, def, type: adj[key] || def, zone: name, custom: !!name,
+          label: `Mur de séparation avec la partie hors enveloppe (${fmt(Ln)} m)` }); }); }
     // extensions non chauffées : partie de façade couverte par l'extension = « contre non chauffé » (morceau à part)
     ((res.extru && res.extru.items) || []).filter((it) => it.kind === 'ext' && !it.chauffe).forEach((it) => {
       const fpR = res.edges.map((e) => e.p1), zf = extZ(it, fpR);
