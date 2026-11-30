@@ -521,7 +521,7 @@ body.noscroll{overflow:hidden}
         <p class="note" id="qw-3d"></p>
       </div>
       <h3 style="margin:14px 0 4px;font-size:14px">Liste détaillée (plans, 3D, saisie manuelle)</h3>
-      <div class="tablewrap"><table class="edit" id="c-win"><thead><tr><th>ID</th><th>Type</th><th>Niveau</th><th>Façade</th><th class="n">Nb</th><th class="n">Larg. m</th><th class="n">Haut. m</th><th class="n">Surf. m²</th><th>Note</th><th></th></tr></thead><tbody></tbody>
+      <div class="tablewrap"><table class="edit" id="c-win"><thead><tr><th>ID</th><th>Type</th><th>Niveau</th><th>Façade</th><th>Catégorie</th><th class="n">Nb</th><th class="n">Larg. m</th><th class="n">Haut. m</th><th class="n">Surf. m²</th><th>Note</th><th></th></tr></thead><tbody></tbody>
       <tfoot><tr><td colspan="7">Total dans l'enveloppe (sous-sol non chauffé exclu)</td><td class="n" id="c-win-tot">0.00</td><td colspan="2"></td></tr></tfoot></table></div>
       <div class="actions" style="margin-top:10px"><button type="button" class="ghost" id="c-win-add">Ajouter une ligne</button></div>
     </section>
@@ -2504,13 +2504,13 @@ body.noscroll{overflow:hidden}
     rep.replaced.fenetres = clearTable(F, 10, 19); let i = 0;
     const wl = (d.wins || []).filter((w) => !w.out && w.f.l > 0 && w.f.h > 0);
     const nOut = (d.wins || []).filter((w) => w.out).length; if (nOut) rep.notes.push(`${nOut} ouverture(s) dans un élément « Hors enveloppe » : non exportée(s).`);
-    let wins = wl.map((w, k) => ({ parent: w.parent || '', facade: w.f.facade || '', porte: w.f.type === 'Porte', n: w.f.nombre || 1, a: w.f.l * w.f.h, fsA: num(w.f.fs) != null ? num(w.f.fs) * (w.f.nombre || 1) * w.f.l * w.f.h : null, fsW: num(w.f.fs) != null ? (w.f.nombre || 1) * w.f.l * w.f.h : 0, dims: `${r2(w.f.l)}×${r2(w.f.h)}`,
-      name: `${w.f.type === 'Porte' ? 'P' : 'F'}-${String(k + 1).padStart(2, '0')} ${w.f.niveau || ''} ${r2(w.f.l)}×${r2(w.f.h)}` }));
+    let wins = wl.map((w, k) => ({ grp: w.grp || '', parent: w.parent || '', facade: w.f.facade || '', porte: w.f.type === 'Porte', n: w.f.nombre || 1, a: w.f.l * w.f.h, fsA: num(w.f.fs) != null ? num(w.f.fs) * (w.f.nombre || 1) * w.f.l * w.f.h : null, fsW: num(w.f.fs) != null ? (w.f.nombre || 1) * w.f.l * w.f.h : 0, dims: `${r2(w.f.l)}×${r2(w.f.h)}`,
+      name: `${w.f.type === 'Porte' ? 'P' : 'F'}-${String(k + 1).padStart(2, '0')} ${w.grp ? w.grp + ' ' : ''}${w.f.niveau || ''} ${r2(w.f.l)}×${r2(w.f.h)}` }));
     const byKind = (arr) => [arr.filter((w) => !w.porte), arr.filter((w) => w.porte)];
     const shrink = (arr) => {
-      if (arr.length > 10) { const g = {}; arr.forEach((w) => { const k = `${w.parent}|${w.a.toFixed(2)}`; const x = g[k] = g[k] || Object.assign({}, w, { n: 0, fsA: 0, fsW: 0, name: `${w.facade || '?'} ${w.dims}` }); x.n += w.n; if(w.fsA != null){ x.fsA += w.fsA; x.fsW += w.fsW; } });
+      if (arr.length > 10) { const g = {}; arr.forEach((w) => { const k = `${w.grp}|${w.parent}|${w.a.toFixed(2)}`; const x = g[k] = g[k] || Object.assign({}, w, { n: 0, fsA: 0, fsW: 0, name: `${w.grp ? w.grp + ' ' : ''}${w.facade || '?'} ${w.dims}` }); x.n += w.n; if(w.fsA != null){ x.fsA += w.fsA; x.fsW += w.fsW; } });
         const m = Object.values(g); if (m.length <= 10) { rep.notes.push(`${arr.length} ouvertures regroupées par dimensions identiques (${m.length} lignes).`); arr = m; } }
-      if (arr.length > 10) { const g = {}; arr.forEach((w) => { const x = g[w.parent] = g[w.parent] || Object.assign({}, w, { n: 0, a: 0, cnt: 0, fsA: 0, fsW: 0 }); x.cnt += w.n; x.a += w.n * w.a; x.n = 1; if(w.fsA != null){ x.fsA += w.fsA; x.fsW += w.fsW; } x.name = `${w.porte ? 'Portes' : 'Fenêtres'} ${w.facade || '?'} (${x.cnt} pces)`; });
+      if (arr.length > 10) { const g = {}; arr.forEach((w) => { const gk = `${w.grp}|${w.parent}`, x = g[gk] = g[gk] || Object.assign({}, w, { n: 0, a: 0, cnt: 0, fsA: 0, fsW: 0 }); x.cnt += w.n; x.a += w.n * w.a; x.n = 1; if(w.fsA != null){ x.fsA += w.fsA; x.fsW += w.fsW; } x.name = `${w.porte ? 'Portes' : 'Fenêtres'} ${w.grp ? w.grp + ' ' : ''}${w.facade || '?'} (${x.cnt} pces)`; });
         arr = Object.values(g); rep.notes.push(`Plus de 10 ouvertures : regroupées par élément parent (${arr.length} lignes).`); }
       if (arr.length > 10) { rep.notes.push('Plus de 10 groupes : seules les 10 premières lignes sont exportées.'); arr = arr.slice(0, 10); }
       return arr;
@@ -2520,7 +2520,7 @@ body.noscroll{overflow:hidden}
       const r = 10 + i++, o = /^Pan /.test(w.facade) ? w.facade.slice(4) : w.facade;
       set(F, 'A' + r, `${pr}-${k + 1}`); set(F, 'B' + r, w.name.replace(/\s+/g, ' ').trim()); set(F, 'C' + r, ty); set(F, 'D' + r, ORI[o] || ''); set(F, 'F' + r, r2(w.a)); set(F, 'L' + r, w.n);
       if (w.parent) set(F, 'M' + r, w.parent);
-      const v = (pr === 'Po' ? th.porte : th.fen) || {}, code = `${pr}-${k + 1}`;
+      const v = pr === 'Po' ? (th.porte || {}) : Object.assign({}, th.fen || {}, (w.grp && th.fenG && th.fenG[w.grp]) || {}), code = `${pr}-${k + 1}`;
       const fsLine = w.fsW > 0 && w.fsA != null ? Math.round(w.fsA / w.fsW * 100) / 100 : null;
       [['G', 'U', 'U'], ['H', 'g', 'g'], ['I', 'b', 'b'], ['J', 'fv', 'proportion vitrée'], ['K', 'fs', 'ombrage']].forEach(([col, key, lab]) => { const x = key === 'fs' && fsLine != null ? fsLine : num(v[key]); if (x != null) set(F, col + r, x); else miss.push(`${code} ${lab}`); });
     }));
@@ -3036,20 +3036,21 @@ function renderComp(){
   $('c-sre-tot').textContent = fmt(Object.values(S.extra.sre).filter((v) => v && v.s > 0 && (v.statut || 'Chauffé') === 'Chauffé').reduce((s, v) => s + v.s, 0));
   $('c-fp').textContent = S.res ? fmt(S.res.footprintArea) : '—';
   const fo = facadeOptions();
-  $('c-win').tBodies[0].innerHTML = (S.extra.fenetres || []).map((f, i) => { if(f.gen === 'quick') return '';
+  $('c-win').tBodies[0].innerHTML = ((S.extra.fenetres || []).map((f, i) => { if(f.gen === 'quick') return '';
     const fac = fo.includes(f.facade) || !f.facade ? fo : [...fo, f.facade];
     const A = f.l > 0 && f.h > 0 ? (f.nombre || 1) * f.l * f.h : 0;
     return `<tr data-i="${i}"><td class="mono">${f.type === 'Porte' ? 'P' : 'F'}-${String(i + 1).padStart(2, '0')}</td>
       <td><select data-f="type" aria-label="Type">${opt(['Fenêtre', 'Porte'], f.type || 'Fenêtre')}</select></td>
       <td><select data-f="niveau" aria-label="Niveau">${opt(['', ...NIVEAUX], f.niveau || '')}</select></td>
       <td><select data-f="facade" aria-label="Façade">${opt(['', ...fac], f.facade || '')}</select></td>
+      <td><input type="text" list="c-grp-dl" data-f="grp" aria-label="Catégorie" style="width:110px" value="${esc(f.grp || '')}" placeholder="${esc(f.type === 'Porte' ? '' : grpOf(f))}"></td>
       <td class="n"><input type="number" min="1" step="1" data-f="nombre" aria-label="Nombre" value="${f.nombre || 1}"></td>
       <td class="n"><input type="number" min="0" step="0.01" data-f="l" aria-label="Largeur" value="${f.l || ''}"></td>
       <td class="n"><input type="number" min="0" step="0.01" data-f="h" aria-label="Hauteur" value="${f.h || ''}"></td>
       <td class="n">${fmt(A)}</td>
       <td><input type="text" data-f="note" aria-label="Note" value="${esc(f.note || '')}"></td>
       <td><button type="button" class="x" data-del="${i}" title="Supprimer">×</button></td></tr>`;
-  }).join('') || `<tr><td colspan="10" class="note">Aucune ouverture. Mesurez-les dans l'onglet Plans (outil Fenêtre) ou ajoutez une ligne.</td></tr>`;
+  }).join('') || `<tr><td colspan="11" class="note">Aucune ouverture. Mesurez-les dans l'onglet Plans (outil Fenêtre) ou ajoutez une ligne.</td></tr>`) + `<tr hidden><td><datalist id="c-grp-dl">${winGroups().map((g) => `<option value="${esc(g)}">`).join('')}</datalist></td></tr>`;
   $('c-win-tot').textContent = fmt(Object.values(winByFacade()).reduce((s, a) => s + a, 0));
   renderQuick();
 }
@@ -4927,7 +4928,7 @@ function cecbData(){                          // morceaux, lignes CECB, rattache
     let G = groups.find((x) => x.gk === gk); if(!G){ G = { gk, base, type: l.type, col: elemCol(groups.length), lines: [] }; groups.push(G); }
     G.lines.push(l); l.col = G.col; });
   lines.forEach((l) => l.keys.forEach((k) => lineOf.set(k, l)));
-  const wins = (S.extra.fenetres || []).map((f) => { const w = winOf.get(f); return { f, out: w.out, parent: w.piece && lineOf.get(w.piece.key) ? lineOf.get(w.piece.key).code : '' }; });
+  const wins = (S.extra.fenetres || []).map((f) => { const w = winOf.get(f); return { f, out: w.out, grp: f.type === 'Porte' ? '' : grpOf(f), parent: w.piece && lineOf.get(w.piece.key) ? lineOf.get(w.piece.key).code : '' }; });
   return { pieces, byKey, lines, groups, lineOf, winOf, wins, open };
 }
 window.cecbData = cecbData;
@@ -5459,11 +5460,12 @@ $('cb-lines').addEventListener('change', (e) => { const c = e.target.closest('.c
   renderCecbTab();
 });
 function renderThWin(areas){
-  const t = TH(), row = (k, lab) => { const v = t[k] || {}; return `<tr><td>${lab}</td><td class="n">${fmt((areas || {})[k] || 0)}</td>${[['U', 'U W/m²K'], ['g', 'g'], ['b', 'b'], ['fv', 'part vitrée'], ['fs', 'ombrage']].map(([q, ph]) =>
-    `<td class="n"><input type="number" step="0.01" min="0" class="thw${v[q] == null ? ' need' : ''}${v.src && v.src[q] ? ' cat' : ''}" data-w="${k}" data-k="${q}" value="${v[q] ?? ''}" placeholder="${ph}" aria-label="${lab} ${ph}"${v.src && v.src[q] ? ` title="Catalogue : ${esc(v.src[q])}"` : ''}></td>`).join('')}</tr>`; };
-  $('d3-thw').tBodies[0].innerHTML = row('fen', 'Fenêtres') + row('porte', 'Portes');
+  const t = TH(), row = (k, lab) => { const isG = k.startsWith('g:'), v = isG ? ((t.fenG || {})[k.slice(2)] || {}) : (t[k] || {}), d = isG ? (t.fen || {}) : {}; return `<tr><td>${lab}</td><td class="n">${fmt((areas || {})[k] || 0)}</td>${[['U', 'U W/m²K'], ['g', 'g'], ['b', 'b'], ['fv', 'part vitrée'], ['fs', 'ombrage']].map(([q, ph]) =>
+    `<td class="n"><input type="number" step="0.01" min="0" class="thw${v[q] == null && d[q] == null ? ' need' : ''}${v.src && v.src[q] ? ' cat' : ''}" data-w="${esc(k)}" data-k="${q}" value="${v[q] ?? ''}" placeholder="${d[q] != null ? d[q] : ph}" aria-label="${lab} ${ph}"${v.src && v.src[q] ? ` title="Catalogue : ${esc(v.src[q])}"` : ''}></td>`).join('')}</tr>`; };
+  const gs = Object.keys(areas || {}).filter((k) => k.startsWith('g:')).sort();
+  $('d3-thw').tBodies[0].innerHTML = (gs.length && !(areas || {}).fen ? '' : row('fen', gs.length ? 'Fenêtres sans nom' : 'Fenêtres')) + gs.map((k) => row(k, 'Fenêtres « ' + esc(k.slice(2)) + ' »')).join('') + row('porte', 'Portes');
 }
-$('d3-thw').addEventListener('change', (e) => { const i = e.target.closest('input.thw'); if(!i) return; const o = TH()[i.dataset.w] = TH()[i.dataset.w] || {}; const v = numIn(i.value); if(v == null) delete o[i.dataset.k]; else o[i.dataset.k] = v; if(o.src) delete o.src[i.dataset.k]; renderCecbTab(); });
+$('d3-thw').addEventListener('change', (e) => { const i = e.target.closest('input.thw'); if(!i) return; const w = i.dataset.w, T = TH(), o = w.startsWith('g:') ? ((T.fenG = T.fenG || {})[w.slice(2)] = T.fenG[w.slice(2)] || {}) : (T[w] = T[w] || {}); const v = numIn(i.value); if(v == null) delete o[i.dataset.k]; else o[i.dataset.k] = v; if(o.src) delete o.src[i.dataset.k]; renderCecbTab(); });
 $('c-occ').addEventListener('change', () => setTimeout(renderCecbTab, 0));
 $('cb-aff').onchange = (e) => { if(e.target.value) TH().aff = e.target.value; else delete TH().aff; renderCecbTab(); };
 $('cb-file').onclick = () => $('cecb-file').click();
@@ -5492,7 +5494,9 @@ function cecbMissing(DC){
   (DC ? DC.lines : []).forEach((l) => { const v = thOf(l); if(v.U == null) m.ub++; if(v.b == null && C.defB(l) == null) m.ub++; });
   const ws = DC ? DC.wins.filter((w) => !w.out && w.f.l > 0 && w.f.h > 0) : [];
   const allFs = (k) => ws.filter((w) => (k === 'porte') === (w.f.type === 'Porte')).every((w) => w.f.fs != null);
-  [['fen', ws.some((w) => w.f.type !== 'Porte')], ['porte', ws.some((w) => w.f.type === 'Porte')]].forEach(([k, used]) => { if(!used) return; const v = t[k] || {}; ['U', 'g', 'b', 'fv', 'fs'].forEach((q) => { if(v[q] == null && !(q === 'fs' && allFs(k))) m.win++; }); });
+  [['fen', ws.some((w) => w.f.type !== 'Porte' && !w.grp)], ['porte', ws.some((w) => w.f.type === 'Porte')]].forEach(([k, used]) => { if(!used) return; const v = t[k] || {}; ['U', 'g', 'b', 'fv', 'fs'].forEach((q) => { if(v[q] == null && !(q === 'fs' && allFs(k))) m.win++; }); });
+  [...new Set(ws.filter((w) => w.f.type !== 'Porte' && w.grp).map((w) => w.grp))].forEach((gn) => { const v = Object.assign({}, t.fen || {}, (t.fenG || {})[gn] || {}), all = ws.filter((w) => w.grp === gn).every((w) => w.f.fs != null);
+    ['U', 'g', 'b', 'fv', 'fs'].forEach((q) => { if(v[q] == null && !(q === 'fs' && all)) m.win++; }); });
   const o = t.occ || {}; m.occ = ['pers', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7'].some((k) => o[k] != null);
   const k = S.meta && S.meta.regbl && S.meta.regbl.raw ? S.meta.regbl.raw.gklas : null; m.aff = !!t.aff || k === 1110 || k === 1122;
   m.n = m.ub + m.win + (m.occ ? 0 : 1) + (m.aff ? 0 : 1); return m;
@@ -5552,7 +5556,7 @@ function renderCecbTab(){
       <td class="n"><input type="number" step="0.01" min="0" class="th${t.U == null ? ' need' : ''}${t.src ? ' cat' : ''}" data-lk="${esc(l.lk)}" data-k="U" value="${t.U ?? ''}" placeholder="U" aria-label="U ${l.code}"${t.src ? ` title="Catalogue : ${esc(t.src)}"` : ''}></td>
       <td class="n"><input type="number" step="0.05" min="0" max="1" class="th${t.b == null && dB == null ? ' need' : ''}${t.bsrc ? ' cat' : ''}" data-lk="${esc(l.lk)}" data-k="b" value="${t.b ?? ''}" placeholder="${dB ?? (/terrain|non-chauff/i.test(l.type) && t.U == null ? 'après U' : 'b')}" aria-label="b ${l.code}"${t.bsrc ? ` title="${esc(t.bsrc)}"` : ''}></td></tr>`; }).join('');
   const ws = DC.wins.filter((w) => !w.out && w.f.l > 0 && w.f.h > 0), A = { fen: 0, porte: 0 };
-  ws.forEach((w) => { A[w.f.type === 'Porte' ? 'porte' : 'fen'] += (w.f.nombre || 1) * w.f.l * w.f.h; });
+  ws.forEach((w) => { const k = w.f.type === 'Porte' ? 'porte' : w.grp ? 'g:' + w.grp : 'fen'; A[k] = (A[k] || 0) + (w.f.nombre || 1) * w.f.l * w.f.h; });
   renderThWin(A);
   renderShade();
   $('cb-wins').textContent = `${ws.length} ouverture(s) dans l'enveloppe, rattachées à leur élément (Fe-x / Po-x). Les portes se déclarent dans l'onglet 2 (colonne Type de la liste des fenêtres).`;
@@ -5843,6 +5847,9 @@ function pick3D(ev){
    La saisie rapide génère des ouvertures (gen 'quick', sans position : rattachées à la partie de façade choisie).
    Les fenêtres posées dans la 3D (gen '3d') ont une position et suivent les dimensions de leur type. */
 const WT = () => (S.extra.wtypes = S.extra.wtypes || []);
+// nom (catégorie) d'une fenêtre : le sien, sinon celui de son type — chaque nom = ses propres valeurs U, g… et ses lignes CECB
+function grpOf(f){ if(f.grp && String(f.grp).trim()) return String(f.grp).trim(); const t = f.typeId && (S.extra.wtypes || []).find((x) => x.id === f.typeId); return t && t.grp ? String(t.grp).trim() : ''; }
+const winGroups = () => [...new Set([...(S.extra.fenetres || []).filter((f) => f.type !== 'Porte').map(grpOf), ...(S.extra.wtypes || []).map((t) => (t.grp || '').trim())].filter(Boolean))].sort();
 const WKINDS = ['Fenêtre', 'Porte', 'Velux'], WDEF = { 'Fenêtre': [1.2, 1.4], 'Porte': [1.0, 2.1], 'Velux': [0.78, 1.18] };
 const wType = (k) => (k === 'Porte' ? 'Porte' : 'Fenêtre');     // genre exporté (un velux est une fenêtre de toit)
 function wtNew(kind, l, h){ const ts = WT(), pre = kind === 'Porte' ? 'P' : kind === 'Velux' ? 'V' : 'F'; let k = 1; while(ts.some((t) => t.id === pre + k)) k++;
@@ -5919,11 +5926,12 @@ function renderWinPanel(){
     <div class="row" style="gap:6px;align-items:end;margin-top:4px;flex-wrap:wrap"><select id="w-nk" aria-label="Genre du nouveau type" style="width:96px">${opt(WKINDS, T3.wNk || 'Fenêtre')}</select><input type="number" step="0.01" id="w-nl" placeholder="larg." style="width:64px" aria-label="Largeur nouveau type"><span>×</span><input type="number" step="0.01" id="w-nh" placeholder="haut." style="width:64px" aria-label="Hauteur nouveau type"><button type="button" class="ghost sm" id="w-new">+ type</button></div>
     <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${WKINDS.map((k) => `<button type="button" class="ghost sm" data-wk="${k}">${k === 'Fenêtre' ? '▭' : k === 'Porte' ? '🚪' : '◇'} ${k}</button>`).join('')}</div>
     ${f ? (() => { const t = ts.find((x) => x.id === f.typeId), n = (S.extra.fenetres || []).filter((x) => x.typeId === f.typeId).reduce((a, x) => a + (x.nombre || 1), 0);
-      return t ? `<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(255,179,71,.18);border:1px solid #ffb347;font-size:12px">Type <b style="font-size:14px">${esc(t.id)}</b> — ${esc(t.kind)} ${fmt(t.l)} × ${fmt(t.h)} m · ${n} pce${n > 1 ? 's' : ''} de ce type (en orange sur la 3D)</div>` : ''; })() : ''}
+      return t ? `<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(255,179,71,.18);border:1px solid #ffb347;font-size:12px">Type <b style="font-size:14px">${esc(t.id)}</b>${t.grp ? ` « ${esc(t.grp)} »` : ''} — ${esc(t.kind)} ${fmt(t.l)} × ${fmt(t.h)} m · ${n} pce${n > 1 ? 's' : ''} de ce type (en orange sur la 3D)</div>` : ''; })() : ''}
     <details id="w-edit" style="margin-top:6px"${T3.wEditOpen ? ' open' : ''}><summary class="note" style="cursor:pointer">Modifier les types (${ts.length})</summary>
       <div class="wtt" style="margin-top:4px">${ts.map((t, i) => { const n = (S.extra.fenetres || []).filter((x) => x.typeId === t.id).reduce((a, x) => a + (x.nombre || 1), 0);
-        return `<div data-wt="${i}" style="display:flex;gap:3px;align-items:center;margin-bottom:3px;font-size:12px${f && t.id === f.typeId ? ';background:rgba(255,179,71,.25);outline:1px solid #ffb347;border-radius:4px' : ''}"><input data-k="id" value="${esc(t.id)}" title="Nom du type" style="width:40px;padding:3px;font-weight:700"><select data-k="kind" style="width:74px;padding:3px">${opt(WKINDS, t.kind)}</select><input type="number" step="0.01" min="0.1" data-k="l" value="${t.l}" title="Largeur m" style="width:56px;padding:3px"><span>×</span><input type="number" step="0.01" min="0.1" data-k="h" value="${t.h}" title="Hauteur m" style="width:56px;padding:3px"><span class="note" title="Fenêtres de ce type" style="min-width:18px;text-align:right">${n}</span><button type="button" class="x" data-wtdel="${i}" title="Supprimer ce type et ses fenêtres">×</button></div>`; }).join('')}</div>
-      <p class="note" style="margin:2px 0 0">Les fenêtres posées suivent leur type (dimensions, genre) ; renommer garde le lien.</p></details>
+        return `<div data-wt="${i}" style="display:flex;gap:3px;align-items:center;margin-bottom:3px;font-size:12px${f && t.id === f.typeId ? ';background:rgba(255,179,71,.25);outline:1px solid #ffb347;border-radius:4px' : ''}"><input data-k="id" value="${esc(t.id)}" title="Nom du type" style="width:40px;padding:3px;font-weight:700"><input data-k="grp" list="w-grp-dl" value="${esc(t.grp || '')}" placeholder="catégorie" title="Catégorie (ex. Bois DV 1985, PVC 2015) : une ligne CECB et des valeurs U, g… par catégorie" style="width:78px;padding:3px"><select data-k="kind" style="width:74px;padding:3px">${opt(WKINDS, t.kind)}</select><input type="number" step="0.01" min="0.1" data-k="l" value="${t.l}" title="Largeur m" style="width:56px;padding:3px"><span>×</span><input type="number" step="0.01" min="0.1" data-k="h" value="${t.h}" title="Hauteur m" style="width:56px;padding:3px"><span class="note" title="Fenêtres de ce type" style="min-width:18px;text-align:right">${n}</span><button type="button" class="x" data-wtdel="${i}" title="Supprimer ce type et ses fenêtres">×</button></div>`; }).join('')}</div>
+      <datalist id="w-grp-dl">${winGroups().map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
+      <p class="note" style="margin:2px 0 0">Les fenêtres posées suivent leur type (dimensions, genre, catégorie) ; renommer garde le lien. Catégorie : p. ex. « Bois DV 1985 » / « PVC 2015 » — chacune a ses valeurs U, g… (onglet 5) et ses lignes CECB.</p></details>
     ${f ? `<div class="note" style="margin-top:6px">Sélection : <select id="w-sel-type" aria-label="Type de la fenêtre sélectionnée">${ts.filter((t) => (t.kind === 'Velux') === !!f.velux).map((t) => `<option value="${esc(t.id)}"${t.id === f.typeId ? ' selected' : ''}>${esc(t.id)} — ${fmt(t.l)} × ${fmt(t.h)}</option>`).join('')}</select> ${esc(f.facade)} <button type="button" class="ghost sm" id="w-del">Supprimer</button></div>` : ''}
     <p class="note" style="margin:6px 0 0">Clic sur une façade (fenêtre, porte : posée au ±0.00 si proche) ou sur un pan de toit (velux) : poser · glisser une fenêtre : déplacer (alignement automatique sur les autres) · Ctrl + glisser : dupliquer · Suppr : effacer · Ctrl+Z : annuler</p>`;
   $('w-type').onchange = (e) => { T3.wType = e.target.value; };
@@ -5938,6 +5946,7 @@ function renderWinPanel(){
       const old = t.id; t.id = v; (S.extra.fenetres || []).forEach((x) => { if(x.typeId === old) x.typeId = v; });
       const q = S.extra.wqty || {}; Object.keys(q).forEach((qk) => { if(qk.startsWith(old + '|')){ q[v + qk.slice(old.length)] = q[qk]; delete q[qk]; } }); if(T3.wType === old) T3.wType = v; }
     else if(k === 'kind') t.kind = e.target.value;
+    else if(k === 'grp'){ const v = e.target.value.trim(); if(v) t.grp = v; else delete t.grp; }
     else { const v = parseFloat(String(e.target.value).replace(',', '.')); if(!(v > 0)) { e.target.value = t[k]; return; } t[k] = v; }
     wChanged(); renderWinPanel(); build3D(); };
   $('w-edit').onclick = (e) => { const d = e.target.closest('[data-wtdel]'); if(!d) return; const t = WT()[+d.dataset.wtdel]; if(!t) return;
