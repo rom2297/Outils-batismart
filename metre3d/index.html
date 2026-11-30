@@ -2020,7 +2020,14 @@ body.noscroll{overflow:hidden}
       let wz = Infinity; if (combP && w.roof && w.poly) w.poly.forEach((pg) => pg[0].forEach(([, z]) => { wz = Math.min(wz, z); }));
       let wTop = -Infinity; (w.poly || []).forEach((pg) => pg[0].forEach(([, z]) => { wTop = Math.max(wTop, z); }));
       const under = res.extru && res.extru.zB != null && wTop <= res.extru.zB + 0.05;   // mur d'un sous-sol extrudé, sous le bâtiment
-      const def =  w.split ? 'Contre chauffé' : under ? (res.tRef - (res.zDeep != null ? res.zDeep : wTop) > 2 ? 'Contre terrain >2 m' : 'Contre terrain ≤ 2 m') : (combNC && w.roof) || (combP && w.roof && wz >= Hc - 0.05) ? OUT : 'Mur extérieur';
+      // combles partiels : mur dont le volume intérieur est sous un toit exclu du faux-plafond → chauffé, pas coupé
+      let warmW = false;
+      if (combP && plafOff.size && w.poly && w.o && w.t) { let sm = 0, zm = 0, nn = 0; w.poly.forEach((pg) => pg[0].forEach(([sv, z]) => { sm += sv; zm += z; nn++; })); sm /= nn; zm /= nn;
+        const nx = w.t[1], ny = -w.t[0];
+        for (const sg of [1, -1]) { const x = w.o[0] + w.t[0] * sm + nx * sg * 0.4, y = w.o[1] + w.t[1] * sm + ny * sg * 0.4; let best = -1, bz = Infinity;
+          res.pans.forEach((pp, i) => (pp.faces || []).forEach((f) => { if (!pointInRing(x, y, f)) return; const pl = planeZ(f), z = pl ? pl.z(x, y) : -Infinity; if (z > zm && z < bz) { bz = z; best = i; } }));
+          if (best >= 0 && plafOff.has(best)) { warmW = true; break; } } }
+      const def =  w.split ? 'Contre chauffé' : under ? (res.tRef - (res.zDeep != null ? res.zDeep : wTop) > 2 ? 'Contre terrain >2 m' : 'Contre terrain ≤ 2 m') : warmW ? 'Mur extérieur' : (combNC && w.roof) || (combP && w.roof && wz >= Hc - 0.05) ? OUT : 'Mur extérieur';
       const def0 = def;
       // coupes horizontales : murs en retrait découpés comme les façades ; murs dans la toiture d'un seul morceau (comme le pignon)
       let parts = [[`L|${k}`, w, w.area, null]];
@@ -2030,7 +2037,7 @@ body.noscroll{overflow:hidden}
           for (let j = 0; j < zs.length - 1; j++) { const q = PC.intersection(w.poly, [[[-big, zs[j]], [big, zs[j]], [big, zs[j + 1]], [-big, zs[j + 1]], [-big, zs[j]]]]), A = mpArea(q);
             if (A >= 0.05) parts.push([`L|${k}|z${j}`, Object.assign({}, w, { poly: q, area: A }), A, j]); } } }
       // combles partiels : mur en retrait coupé à la cote du faux-plafond, la partie au-dessus est hors enveloppe (combles froids)
-      if (combP && def !== OUT) { const np = []; parts.forEach(([key, pw, A, zk]) => { if (!pw.poly || !pw.poly.length) { np.push([key, pw, A, zk]); return; }
+      if (combP && def !== OUT && !warmW) { const np = []; parts.forEach(([key, pw, A, zk]) => { if (!pw.poly || !pw.poly.length) { np.push([key, pw, A, zk]); return; }
           let lo = [], hi = []; try { lo = PC.intersection(pw.poly, [[[-big, -big], [big, -big], [big, Hc], [-big, Hc], [-big, -big]]]); hi = PC.difference(pw.poly, [[[-big, -big], [big, -big], [big, Hc], [-big, Hc], [-big, -big]]]); } catch (e) { np.push([key, pw, A, zk]); return; }
           const al = mpArea(lo), ah = mpArea(hi); if (al >= 0.02) np.push([key, Object.assign({}, pw, { poly: lo, area: al }), al, zk]); if (ah >= 0.02) np.push([key + '|h', Object.assign({}, pw, { poly: hi, area: ah }), ah, zk, true]); });
         parts = np; }
@@ -5022,7 +5029,11 @@ function renderDecomp(){
     $('d3-name').onchange = (e) => applyName(ps.map((p) => p.key), e.target.value);
     if($('d3-all')) $('d3-all').onclick = () => { const p = ps[0]; T3.sel = DC.pieces.filter((q) => q.kind === 'mur' && q.orientation === p.orientation && q.band === p.band && q.ter === p.ter && q.zone === p.zone).map((q) => q.key); build3D(); };
     if($('d3-line')) $('d3-line').onclick = () => { T3.sel = ln1.keys.slice(); build3D(); };
-    if($('d3-plafoff')) $('d3-plafoff').onclick = () => { const off = new Set(S.extra.plafOff || []), pans = [...new Set(ps.map((p) => p.pan))], all = pans.every((i) => off.has(i));
+    if($('d3-plafoff')) $('d3-plafoff').onclick = () => { const off = new Set(S.extra.plafOff || []), pans0 = [...new Set(ps.map((p) => p.pan))], all = pans0.every((i) => off.has(i));
+      // même toit continu : pans voisins (arête commune en plan) de même pente et orientation, de proche en proche
+      const PN = S.res.pans, pts = (i) => (PN[i].faces || []).flat(), near = (i, j) => { const A = pts(i), B = pts(j); return A.some((a) => B.some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.15 && Math.abs(a[2] - b[2]) < 0.3)); };
+      const same = (i, j) => { const a = PN[i], b = PN[j], fa = a.az == null || a.tilt <= 3, fb = b.az == null || b.tilt <= 3; if(fa || fb) return fa && fb; const da = Math.abs(((a.az - b.az) % 360 + 540) % 360 - 180); return Math.abs(a.tilt - b.tilt) < 6 && da < 20; };
+      const pans = pans0.slice(); for(let k = 0; k < pans.length; k++) PN.forEach((q, j) => { if(!pans.includes(j) && q.faces && same(pans[k], j) && near(pans[k], j)) pans.push(j); });
       pans.forEach((i) => { if(all) off.delete(i); else off.add(i); }); S.extra.plafOff = [...off]; T3.sel = []; complementsChanged(); };
     if($('d3-zone')) $('d3-zone').onclick = () => { const z = ps[0].zone; T3.sel = DC.pieces.filter((q) => q.kind === 'mur' && q.zone === z).map((q) => q.key); build3D(); };
     $('d3-def').onclick = () => { ps.forEach((p) => { delete (S.extra.adj || {})[p.key]; }); complementsChanged(); };
