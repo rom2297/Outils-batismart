@@ -326,7 +326,7 @@ const DEFAULT_SETTINGS = {
   serveur: { pattern: '{dossier}', sousDossiers: '1. Doc reçus\n2. E-mails\n3. Offre\n4. Photos\n{prestation}', dossierOffre: '3. Offre', racine: '' },
   sectionParPage: true,
   bdd: { initiales: 'NEF', nrProjet: 'Z_ATT', mandats: {} },
-  seuilZone: 30, subvInd: 1000, subvAutre: 1500, subvComPct: 50, subvComMax: 1000,
+  seuilZone: 30, seuilMin: 30, subvInd: 1000, subvAutre: 1500, subvComPct: 50, subvComMax: 1000,
   rabaisChauffren: 5, rabaisExistant: 10, rabaisLesosai: 40,
   departs: [{ id: 'bureau', nom: 'Bureau batismart', adresse: 'Rue des Pêcheurs 8b, 1400 Yverdon-les-Bains', lat: 46.7785, lon: 6.6409 },
     { id: 'emp-rvaucher', nom: 'Romain Vaucher', adresse: 'Impasse du Champ-Corboud 17a', lat: null, lon: null },
@@ -691,12 +691,20 @@ function gridRow(grid, b) {
 }
 function enClass(sre) { let i = 0; S.baremes.en.classes.forEach((c, k) => { if ((sre || 0) >= c) i = k; }); return i; }
 /* Déplacement : les premiers 30 km (aller, depuis le point de départ le plus proche) sont toujours offerts – seule la différence est facturée */
-function deplFacture(b) { return b.distanceKm != null && b.distanceKm !== '' && num(b.distanceKm) > num(S.settings.seuilZone); }
-function kmFactures(b) { return deplFacture(b) ? r2(num(b.distanceKm) - num(S.settings.seuilZone)) : 0; }
-function trajet(b) { const st = S.settings; const km = num(b.distanceKm), kf = kmFactures(b);
-  if (!kf) return { h: 0, forfait: 0, km: 0 };
-  const min = num(b.dureeMin) * kf / km; // temps au prorata des km facturés
-  return { h: min / 60 * 2 + kf * 2 * st.km / st.taux, forfait: Math.round((min / 60 * 2 * st.taux + kf * 2 * st.km) / 5) * 5, km: kf }; }
+/* Déplacement : 30 km et 30 min (aller) compris ; au-delà, temps à 135 CHF HT/h + 0.70 CHF HT/km, aller-retour */
+function trajetX(b) { const st = S.settings; return { km: Math.max(0, r2(num(b.distanceKm) - num(st.seuilZone))), min: Math.max(0, Math.round(num(b.dureeMin) - num(st.seuilMin ?? 30))) }; }
+function deplFacture(b) { if (b.distanceKm == null || b.distanceKm === '') return false; const x = trajetX(b); return x.km > 0 || x.min > 0; }
+function kmFactures(b) { return trajetX(b).km; }
+function trajet(b) { const st = S.settings, x = trajetX(b);
+  const cost = 2 * (x.min / 60 * num(st.taux) + x.km * num(st.km));
+  return { h: cost / num(st.taux), forfait: Math.round(cost / 5) * 5, cost: r2(cost), km: x.km, min: x.min }; }
+/* nombre de trajets (aller-retour) : CECB 1, CECB Plus 2, mise à jour 1 si visite ; modifiable dans l'offre */
+function nbTrajets(o) { const op = o.options || {}; if (op.nbTrajets != null && op.nbTrajets !== '') return Math.max(0, num(op.nbTrajets));
+  if (o.type === 'CECB') return op.prestation === 'CECB Plus' ? 2 : op.prestation === 'Mise à jour CECB' ? (op.majVisite ? 1 : 0) : 1;
+  return 1; }
+function trajetHint(o) { const b = o.batiment, st = S.settings; if (b.distanceKm == null || b.distanceKm === '') return 'Distance inconnue : rechercher le bâtiment (onglet Bâtiment).';
+  const t = trajet(b), n = nbTrajets(o);
+  return `Depuis ${b.departNom || 'le bureau'} : ${fmtN(num(b.distanceKm), 1)} km / ${Math.round(num(b.dureeMin))} min (aller). ${t.cost ? `Au-delà des ${st.seuilZone} km / ${st.seuilMin ?? 30} min : ${fmtN(t.km, 1)} km et ${t.min} min → ${fmtCHF(t.forfait)} CHF HT par trajet A/R · total ${n} × ${fmtCHF(t.forfait)} = ${fmtCHF(t.forfait * n)} CHF HT` : `Dans le périmètre (≤ ${st.seuilZone} km et ≤ ${st.seuilMin ?? 30} min) : aucun supplément`}${o.type === 'PI' ? ' · PI : 1 h de trajet (2 × 30 min) comptée par visite + supplément éventuel' : ' · inclus dans le forfait'}.`; }
 function cx(b) { return b.categorie === 'ind' ? 1 : (b.logements || 0) > 10 ? 2.5 : 2; }
 
 /* Mise à jour d'un CECB existant (ex. suite au remplacement du chauffage) */
@@ -865,6 +873,7 @@ const TYPES = {
     defaults: { prestation: 'CECB Plus', majType: 'technique', majMotif: "l'installation d'une pompe à chaleur", majVisite: false, motif: '', chauffren: false, subvCantonale: true, subvCommunale: false, rabaisChauffren: true, rabaisExistant: false, rabaisAutre: false, rabaisAutreTxt: '', rabaisAutrePct: 5, thermo: false, delai: 20, possessif: 'de votre' },
     options: [
       { k: 'prestation', label: 'Prestation', type: 'select', opts: ['CECB', 'CECB Plus', 'Mise à jour CECB'] },
+      { k: 'nbTrajets', label: 'Trajets (nombre d\'aller-retour)', type: 'num', get: (o) => nbTrajets(o), hint: (o) => trajetHint(o), show: (o) => o.options.prestation !== 'Mise à jour CECB' || o.options.majVisite },
       { k: 'majType', label: 'Type de mise à jour', type: 'select', opts: [['technique', 'Installations techniques (ex. nouvelle PAC)'], ['travaux', "Après travaux d'enveloppe (isolation, fenêtres…)"]], show: (o) => o.options.prestation === 'Mise à jour CECB' },
       { k: 'majMotif', label: 'Mise à jour suite à', type: 'text', ph: "l'installation d'une pompe à chaleur", show: (o) => o.options.prestation === 'Mise à jour CECB' },
       { k: 'majVisite', label: 'Visite du bâtiment (+1 h)', type: 'bool', show: (o) => o.options.prestation === 'Mise à jour CECB' },
@@ -884,7 +893,7 @@ const TYPES = {
     build(o) {
       const b = o.batiment, op = o.options, st = S.settings, plus = op.prestation === 'CECB Plus';
       if (op.prestation === 'Mise à jour CECB') {
-        const B = blk("Devis pour la mise à jour d'un CECB", { summaryLabel: 'Mise à jour CECB' }), M = op.majType === 'travaux' ? S.baremes.cecbMajTravaux : S.baremes.cecbMaj, f = num(M[b.categorie] ?? M.ind), tj = op.majVisite ? trajet(b) : { forfait: 0 };
+        const B = blk("Devis pour la mise à jour d'un CECB", { summaryLabel: 'Mise à jour CECB' }), M = op.majType === 'travaux' ? S.baremes.cecbMajTravaux : S.baremes.cecbMaj, f = num(M[b.categorie] ?? M.ind), tj = op.majVisite ? { ...trajet(b), forfait: trajet(b).forfait * Math.max(1, nbTrajets(o)) } : { forfait: 0 };
         B.lines.push(L(`Forfait pour la mise à jour du CECB${op.majType === 'travaux' ? ' après travaux' : ''} (${catTxt(b).toLowerCase()})`, 1, 'forfait', f));
         if (op.majVisite) B.lines.push(L(`Déplacement et visite du bâtiment (1 h à ${st.taux} CHF HT/h)`, 1, 'forfait', num(st.taux)));
         if (tj.forfait) B.lines.push(L(`Déplacement (${fmtN(tj.km, 0)} km au-delà des ${st.seuilZone} km offerts)`, 1, 'forfait', tj.forfait));
@@ -892,18 +901,19 @@ const TYPES = {
         addCx(o, B, f);
         return [B];
       }
-      const grid = plus ? S.baremes.cecbp : S.baremes.cecb, row = grid[gridRow(grid, b)], zone = zoneOf(b), ht = row[zone];
+      const grid = plus ? S.baremes.cecbp : S.baremes.cecb, row = grid[gridRow(grid, b)], nT = nbTrajets(o), tCost = trajet(b).forfait * nT, ht = row.bleue + tCost;
+      const trajTxt = tCost ? ` – ${nT} trajet${nT > 1 ? 's' : ''} inclus (déplacement au-delà de ${st.seuilZone} km : ${fmtCHF(tCost)} CHF HT)` : '';
       const out = [];
       if (!plus) {
         const B = blk("Devis pour l'élaboration d'un CECB", { summaryLabel: 'CECB' });
-        B.lines.push(L(`Forfait pour l'établissement du CECB (${catTxt(b).toLowerCase()}${b.categorie === 'coll' && b.logements ? ` avec ${b.logements} unités d'utilisation` : ''})`, 1, 'forfait', ht - st.roy));
+        B.lines.push(L(`Forfait pour l'établissement du CECB (${catTxt(b).toLowerCase()}${b.categorie === 'coll' && b.logements ? ` avec ${b.logements} unités d'utilisation` : ''})${trajTxt}`, 1, 'forfait', ht - st.roy));
         B.lines.push(L("Frais de publication facturé par l'association CECB", 1, 'forfait', st.roy));
         addCx(o, B, ht - st.roy);
         out.push(B);
       } else {
         const B = blk(`Devis pour l'élaboration ${op.possessif} CECB Plus`, { summaryLabel: 'CECB Plus' });
         const forfait = ht - st.royp;
-        B.lines.push(L(`Forfait pour l'établissement du CECB Plus - ${catTxt(b)} - ${Math.round(forfait / st.taux)}h déplacement et visite inclus`, 1, 'forfait', forfait));
+        B.lines.push(L(`Forfait pour l'établissement du CECB Plus - ${catTxt(b)} - ${Math.round(forfait / st.taux)}h déplacement et visite inclus${tCost ? ` (${nT} trajets, dont ${fmtCHF(tCost)} CHF HT au-delà de ${st.seuilZone} km)` : ''}`, 1, 'forfait', forfait));
         B.lines.push(L("Frais de publication facturé par l'association CECB", 1, 'forfait', st.royp));
         addCx(o, B, forfait);
         B.lines.push(L('Gestion de la subvention CECB Plus cantonale - OFFERTE', 1, 'forfait', 0));
@@ -968,7 +978,7 @@ const TYPES = {
 - Conditions de prestations : nos ingénieurs accrédités Experts CECB réalisent leur mission dans l'état actuel des connaissances de la technique et des informations transmises par le mandataire.${plus ? '\n' + RESP_SUBV : ''}
 - Photographies : lors de la visite, l'expert prendra des photos des extérieurs et de l'intérieur du bâtiment afin de mener son mandat à bien.${plus ? ' Seules les photos exigées dans le « cahier des charges modèle CECB Plus » figureront dans le rapport final.' : ''}
 - Absence de plans complets (incluant coupes et façades) ou plans inutilisables : un montant supplémentaire peut être demandé (montant variable entre 100.- et 500.- CHF HT).
-- Les taxes de publication du CECB (${S.settings.roy}.- CHF)${plus ? ` et CECB Plus (${S.settings.royp}.- CHF)` : ''} sont incluses.${plus && op.subvCantonale ? '\n- Pour bénéficier de la subvention pour le CECB Plus, la signature du bon pour accord sera utilisée.' : ''}${op.chauffren ? '\n- Pour bénéficier de la subvention pour le conseil incitatif chauffez-renouvelable, la signature du bon pour accord sera utilisée.' : ''}` });
+- Les taxes de publication du CECB (${S.settings.roy}.- CHF)${plus ? ` et CECB Plus (${S.settings.royp}.- CHF)` : ''} sont incluses.${plus ? '\n- En signant le bon de commande du CECB Plus, vous nous accordez la procuration pour la gestion de la subvention cantonale pour le CECB plus (et communale le cas échéant).' : ''}${op.chauffren ? '\n- Pour bénéficier de la subvention pour le conseil incitatif chauffez-renouvelable, la signature du bon pour accord sera utilisée.' : ''}` });
       s.push({ id: 'info', title: 'Informations supplémentaires', body: `Le CECB est le Certificat énergétique cantonal des bâtiments et il s'agit d'un document officiel. Il montre sous la forme d'étiquettes de couleurs d'une part l'efficacité de l'enveloppe thermique du bâtiment et d'autre part l'efficacité des installations techniques. Il permet une comparaison avec d'autres bâtiments et propose dans les grandes lignes quelques mesures en vue d'une amélioration énergétique. Dans certains cantons, dont celui de Vaud, le rapport CECB est obligatoire en cas de vente d'un bâtiment ou d'un logement en PPE.
 
 Le CECB Plus, qui inclut un rapport de conseils d'une cinquantaine de pages, est un document destiné au propriétaire afin de lui permettre d'appréhender l'évolution et les opportunités liées à son bâtiment, notamment dans le cadre d'une rénovation. Il décrit jusqu'à 3 variantes de rénovation possibles, aussi bien sur l'enveloppe du bâtiment (murs, toits, sols) que sur les installations techniques. Il comprend également un calcul des subventions et une estimation du coût des travaux. Ce rapport est exigé par l'autorité cantonale dans le cadre d'une demande de subvention dont le montant de la subvention dépasse les 10'000 CHF (mesure M01).
@@ -1103,6 +1113,7 @@ ${op.realisation === false ? "- La phase réalisation (demande de certificat dé
     label: 'Protection incendie (CFC 298.5)', fichier: (o) => ({ P: 'PI_P', R: 'PI_R' }[piPhase(o.options)] || 'PI'), validite: 60,
     defaults: { phase: 'PR', realisation: true, hauteurTxt: true, clauseAQ2: true, visites: 0, items: {}, rabaisP: false, rabaisPTxt: '', rabaisPMontant: 0, delai: 20, delaiFinal: 20, trajetVisiteIncl: true, trajetPresIncl: true, presTeams: true },
     options: [
+      { k: 'nbTrajets', label: 'Trajets phase projet (visite initiale)', type: 'num', get: (o) => (o.options.nbTrajets != null && o.options.nbTrajets !== '' ? num(o.options.nbTrajets) : 1), hint: (o) => trajetHint(o), show: (o) => piPhase(o.options) !== 'R' },
       { k: 'hauteurTxt', label: 'Mentionner la hauteur du bâtiment (AEAI) dans l\'offre', type: 'bool' },
       { k: 'clauseAQ2', label: 'Clause « classement en faible hauteur (AQ2) »', type: 'bool', show: (o) => { const hi = hauteurInfo(o.batiment); return !hi || hi.h <= 11; } },
       { k: 'phase', label: 'Type d\'offre', type: 'select', opts: [['PR', 'Projet + réalisation (PI)'], ['P', 'Phase projet seule (PI_P)'], ['R', 'Phase réalisation seule (PI_R)']], get: (o) => piPhase(o.options) },
@@ -1121,12 +1132,14 @@ ${op.realisation === false ? "- La phase réalisation (demande de certificat dé
       const on = (it) => (op.items && op.items[it.k] != null ? op.items[it.k] : it.on);
       const ph = piPhase(op), out = [];
       const P = blk('CFC 298.5 PROTECTION INCENDIE - DEVIS PHASE PROJET', { key: 'P', mode: 'heures', rounding: 'mround05', summaryLabel: 'PHASE PROJET - Tarif arrondi avec TVA ' + st.tva + '%' });
-      bar.projet.filter(on).forEach((it) => P.lines.push(H(it.label, it.auto === 'visite' ? tj.h + bar.visiteH : it.h, { group: it.phase })));
+      const trajH = 1 + tj.h; // 2 × 30 min compris + supplément au-delà de 30 km / 30 min converti en heures
+      bar.projet.filter(on).forEach((it) => P.lines.push(H(it.label, it.auto === 'visite' ? (trajH + bar.visiteH) * Math.max(1, num(op.nbTrajets) || 1) : it.h, { group: it.phase })));
       addCx(o, P, posH(P)); if (P.lines.length && P.lines[P.lines.length - 1].cx) P.lines[P.lines.length - 1].group = 'Complexité';
       if (ph !== 'R') out.push(P);
       if (ph === 'P') return out;
       const R = blk('CFC 298.5 PROTECTION INCENDIE - DEVIS PHASE REALISATION', { key: 'R', mode: 'heures', rounding: 'mround05', summaryLabel: 'PHASE REALISATION - Tarif arrondi avec TVA ' + st.tva + '%' });
-      bar.realisation.filter(on).forEach((it) => R.lines.push(H(it.label.replace('= {forfait} CHF HT + ', tj.forfait ? '= {forfait} CHF HT + ' : '= ').replace(' /h sur place', tj.forfait ? ' /h sur place' : ' /h sur place (déplacement non facturé)').replace('{forfait}', tj.forfait).replace('{taux}', st.taux).replace('{n}', n), it.auto === 'visites' ? (tj.h + bar.visiteH + bar.apresVisiteH) * n : it.h, { group: it.phase })));
+      const fTraj = Math.round((num(st.taux) + tj.cost) / 5) * 5;
+      bar.realisation.filter(on).forEach((it) => R.lines.push(H(it.label.replace('{forfait}', fTraj).replace('{taux}', st.taux).replace('{n}', n), it.auto === 'visites' ? (trajH + bar.visiteH + bar.apresVisiteH) * n : it.h, { group: it.phase })));
       out.push(R);
       if (ph === 'PR') out.push({ id: uid(), key: 'T', kind: 'summary', title: 'CFC 298.5 PROTECTION INCENDIE - DEVIS TOTAL DES DEUX PHASES', refs: [P.id, R.id], lines: [] });
       return out;
@@ -1163,7 +1176,7 @@ ${ph === 'R' ? `- Concept de protection incendie validé et autorisation de cons
           ph !== 'R' && op.trajetPresIncl && !op.presTeams && '- Le trajet pour la présentation du concept est inclus.',
           ph !== 'R' && op.presTeams && '- La présentation du concept de protection incendie se déroulera dans nos locaux ou en ligne par MS Teams.',
           ph === 'P' ? "- Le suivi des travaux (phase réalisation) n'est pas compris dans la présente offre et pourra faire l'objet d'une offre séparée."
-            : '- Les trajets pour les visites sur chantier sont inclus' + (deplFacture(o.batiment) ? ` (les ${S.settings.seuilZone} premiers km sont offerts, seuls les ${fmtN(kmFactures(o.batiment), 0)} km supplémentaires sont facturés)` : ' (aucun frais de déplacement, les ' + S.settings.seuilZone + ' premiers km sont offerts)') + '.',
+            : `- Les trajets pour les visites sur chantier sont compris dans le devis : 1 h de trajet par visite (2 × 30 min)${deplFacture(o.batiment) ? `, plus le supplément au-delà de ${S.settings.seuilZone} km et ${S.settings.seuilMin ?? 30} min (${fmtN(trajet(o.batiment).km, 0)} km et ${trajet(o.batiment).min} min par trajet, à ${S.settings.taux} CHF HT/h et ${fmtN(num(S.settings.km), 2)} CHF HT/km, aller-retour)` : ''}.`,
           ph === 'PR' && "- Le devis pour le suivi des travaux peut être réévalué une fois que le concept de protection incendie de la phase d'enquête aura été accepté par l'autorité compétente. En fonction des travaux à effectuer et des exigences de l'autorité, il peut être revu pour correspondre à l'ampleur des travaux.",
           ph === 'R' && "- Le nombre de visites de chantier est estimé selon l'ampleur du projet ; des visites supplémentaires peuvent être facturées au tarif indiqué dans le devis.",
         ].filter(Boolean).join('\n') },
@@ -2128,7 +2141,7 @@ function wClient(o) {
 }
 function wFin(o) {
   const T = TYPES[o.type], blocks = o.blocks.filter((b) => !b.exclude && b.kind !== 'summary');
-  const quick = T.options.filter((f) => (f.type === 'bool' || f.type === 'select') && (!f.show || f.show(o)) && f.k !== 'possessif');
+  const quick = T.options.filter((f) => (f.type === 'bool' || f.type === 'select' || f.k === 'nbTrajets' || f.k === 'visites') && (!f.show || f.show(o)) && f.k !== 'possessif');
   const net = blocks.reduce((s, b) => s + blockTotals(b, o).net, 0), mont = offreMontant(o);
   return `<h1 class="wiz-q">Votre offre est prête</h1><p class="wiz-help">${esc(T.title(o))}</p>
   <div class="wiz-price card"><div><span>Total TTC</span><strong>${fmtCHF(mont)} CHF</strong>${net !== mont && !blocks.some((b) => b.variant) ? `<em>Coût réel pour le client après subventions : ${fmtCHF(net)} CHF</em>` : ''}</div>
@@ -2651,7 +2664,7 @@ function tBat(o) {
     <button class="btn" data-act="recalcTrajets" style="align-self:end" ${b.lat == null ? 'disabled title="Rechercher d\'abord le bâtiment"' : ''}>Recalculer les trajets</button></div><div class="grid g4">
     ${F('Distance aller [km]', 'batiment.distanceKm', b.distanceKm, 'number')}${F('Temps aller [min]', 'batiment.dureeMin', b.dureeMin, 'number')}
     <label class="f">Zone tarifaire<select data-bind="batiment.zoneManual"><option value="" ${!b.zoneManual ? 'selected' : ''}>Auto (${zoneOf({ ...b, zoneManual: '' })} – seuil ${S.settings.seuilZone} km)</option><option value="bleue" ${b.zoneManual === 'bleue' ? 'selected' : ''}>Bleue</option><option value="verte" ${b.zoneManual === 'verte' ? 'selected' : ''}>Verte</option></select></label>
-    <div class="f note" style="align-self:end">${b.distanceKm != null ? `<span class="badge ${deplFacture(b) ? '' : 'ok'}">${deplFacture(b) ? `Déplacement facturé : ${fmtN(kmFactures(b), 0)} km au-delà des ${S.settings.seuilZone} km offerts` : `Déplacement non facturé (≤ ${S.settings.seuilZone} km)`}</span><br>` : ''}${esc(b.routeSource || '')}</div></div></div>
+    <div class="f note" style="align-self:end">${b.distanceKm != null ? `<span class="badge ${deplFacture(b) ? '' : 'ok'}">${deplFacture(b) ? `Supplément déplacement : ${fmtN(trajet(b).km, 0)} km / ${trajet(b).min} min au-delà de ${S.settings.seuilZone} km / ${S.settings.seuilMin ?? 30} min → ${fmtCHF(trajet(b).forfait)} CHF HT par trajet A/R` : `Dans le périmètre (≤ ${S.settings.seuilZone} km et ≤ ${S.settings.seuilMin ?? 30} min)`}</span><br>` : ''}${esc(b.routeSource || '')}</div></div></div>
   <div class="card">${cxPanel(o)}</div></div>`;
 }
 function optField(o, f) {
@@ -2659,7 +2672,7 @@ function optField(o, f) {
   const v = f.get ? f.get(o) : o.options[f.k], p = `options.${f.k}`, hint = f.hint ? `<span class="note">${esc(f.hint(o))}</span>` : '';
   if (f.type === 'bool') return `<div><label class="f chk"><input type="checkbox" data-bind="${p}" data-type="bool" ${v ? 'checked' : ''}>${esc(f.label)}</label>${hint ? `<div style="margin:2px 0 0 24px">${hint}</div>` : ''}</div>`;
   if (f.type === 'select') return `<label class="f">${esc(f.label)}<select data-bind="${p}">${f.opts.map((x) => { const [k, l] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(k)}" ${v === k ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select></label>`;
-  if (f.type === 'num') return `<label class="f">${esc(f.label)}<input type="number" step="any" data-type="num" data-bind="${p}" value="${v ?? ''}"></label>`;
+  if (f.type === 'num') return `<label class="f">${esc(f.label)}<input type="number" step="any" data-type="num" data-bind="${p}" value="${v ?? ''}">${hint}</label>`;
   if (f.type === 'textarea') return `<label class="f" style="grid-column:1/-1">${esc(f.label)}<textarea data-bind="${p}">${esc(v || '')}</textarea></label>`;
   if (f.type === 'zones') return zonesEditor(o);
   if (f.type === 'formsVD') { const op = o.options;
