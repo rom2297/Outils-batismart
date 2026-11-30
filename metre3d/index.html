@@ -2525,13 +2525,13 @@ body.noscroll{overflow:hidden}
     rep.replaced.fenetres = clearTable(F, 10, 19); let i = 0;
     const wl = (d.wins || []).filter((w) => !w.out && w.f.l > 0 && w.f.h > 0);
     const nOut = (d.wins || []).filter((w) => w.out).length; if (nOut) rep.notes.push(`${nOut} ouverture(s) dans un élément « Hors enveloppe » : non exportée(s).`);
-    let wins = wl.map((w, k) => ({ grp: w.grp || '', parent: w.parent || '', facade: w.f.facade || '', porte: w.f.type === 'Porte', n: w.f.nombre || 1, a: w.f.l * w.f.h, fsA: num(w.f.fs) != null ? num(w.f.fs) * (w.f.nombre || 1) * w.f.l * w.f.h : null, fsW: num(w.f.fs) != null ? (w.f.nombre || 1) * w.f.l * w.f.h : 0, dims: `${r2(w.f.l)}×${r2(w.f.h)}`,
-      name: `${w.f.type === 'Porte' ? 'P' : 'F'}-${String(k + 1).padStart(2, '0')} ${w.grp ? w.grp + ' ' : ''}${w.f.niveau || ''} ${r2(w.f.l)}×${r2(w.f.h)}` }));
+    let wins = wl.map((w, k) => ({ wn: w.wn || '', grp: w.grp || '', parent: w.parent || '', facade: w.f.facade || '', porte: w.f.type === 'Porte', n: w.f.nombre || 1, a: w.f.l * w.f.h, fsA: num(w.f.fs) != null ? num(w.f.fs) * (w.f.nombre || 1) * w.f.l * w.f.h : null, fsW: num(w.f.fs) != null ? (w.f.nombre || 1) * w.f.l * w.f.h : 0, dims: `${r2(w.f.l)}×${r2(w.f.h)}`,
+      name: `${w.f.type === 'Porte' ? 'P' : 'F'}-${String(k + 1).padStart(2, '0')} ${w.wn ? w.wn + ' ' : ''}${w.grp ? w.grp + ' ' : ''}${w.f.niveau || ''} ${r2(w.f.l)}×${r2(w.f.h)}` }));
     const byKind = (arr) => [arr.filter((w) => !w.porte), arr.filter((w) => w.porte)];
     const shrink = (arr) => {
-      if (arr.length > 10) { const g = {}; arr.forEach((w) => { const k = `${w.grp}|${w.parent}|${w.a.toFixed(2)}`; const x = g[k] = g[k] || Object.assign({}, w, { n: 0, fsA: 0, fsW: 0, name: `${w.grp ? w.grp + ' ' : ''}${w.facade || '?'} ${w.dims}` }); x.n += w.n; if(w.fsA != null){ x.fsA += w.fsA; x.fsW += w.fsW; } });
+      if (arr.length > 10) { const g = {}; arr.forEach((w) => { const k = `${w.wn}|${w.grp}|${w.parent}|${w.a.toFixed(2)}`; const x = g[k] = g[k] || Object.assign({}, w, { n: 0, fsA: 0, fsW: 0, name: `${w.wn ? w.wn + ' ' : ''}${w.grp ? w.grp + ' ' : ''}${w.facade || '?'} ${w.dims}` }); x.n += w.n; if(w.fsA != null){ x.fsA += w.fsA; x.fsW += w.fsW; } });
         const m = Object.values(g); if (m.length <= 10) { rep.notes.push(`${arr.length} ouvertures regroupées par dimensions identiques (${m.length} lignes).`); arr = m; } }
-      if (arr.length > 10) { const g = {}; arr.forEach((w) => { const gk = `${w.grp}|${w.parent}`, x = g[gk] = g[gk] || Object.assign({}, w, { n: 0, a: 0, cnt: 0, fsA: 0, fsW: 0 }); x.cnt += w.n; x.a += w.n * w.a; x.n = 1; if(w.fsA != null){ x.fsA += w.fsA; x.fsW += w.fsW; } x.name = `${w.porte ? 'Portes' : 'Fenêtres'} ${w.grp ? w.grp + ' ' : ''}${w.facade || '?'} (${x.cnt} pces)`; });
+      if (arr.length > 10) { const g = {}; arr.forEach((w) => { const gk = `${w.wn}|${w.grp}|${w.parent}`, x = g[gk] = g[gk] || Object.assign({}, w, { n: 0, a: 0, cnt: 0, fsA: 0, fsW: 0 }); x.cnt += w.n; x.a += w.n * w.a; x.n = 1; if(w.fsA != null){ x.fsA += w.fsA; x.fsW += w.fsW; } x.name = `${w.porte ? 'Portes' : 'Fenêtres'} ${w.wn ? w.wn + ' ' : ''}${w.grp ? w.grp + ' ' : ''}${w.facade || '?'} (${x.cnt} pces)`; });
         arr = Object.values(g); rep.notes.push(`Plus de 10 ouvertures : regroupées par élément parent (${arr.length} lignes).`); }
       if (arr.length > 10) { rep.notes.push('Plus de 10 groupes : seules les 10 premières lignes sont exportées.'); arr = arr.slice(0, 10); }
       return arr;
@@ -4486,7 +4486,7 @@ function build3D(){
       const c = (u, v) => { const x = p3.E + rd[0] * u + sd[0] * v, y = p3.N + rd[1] * u + sd[1] * v, z = faceZ(p3.pi, x, y); return P([x, y, (z != null ? z : p3.Z) + 0.04], 0); };
       const A = c(-f.l / 2, hp / 2), B = c(f.l / 2, hp / 2), C2 = c(f.l / 2, -hp / 2), D = c(-f.l / 2, -hp / 2);
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...B, ...C2, ...A, ...C2, ...D], 3));
-      const on = wSel().has(f.uid), sameT = !on && T3.wselType && f.typeId === T3.wselType, wm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(on ? '#ffd43b' : sameT ? '#ffb347' : '#cfeaff'), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const on = wSel().has(f.uid) || (T3.sel || []).includes('W|' + f.uid), sameT = !on && T3.wselType && f.typeId === T3.wselType, wm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(on ? '#ffd43b' : sameT ? '#ffb347' : wCol(f)), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       wm.userData.win = f.uid; g.add(wm); T3.winPick.push(wm);
       wm.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, B, C2, D, A].map((v) => new THREE.Vector3(...v))), new THREE.LineBasicMaterial({ color: new THREE.Color(on ? '#e8590c' : '#1c2a33') })));
       nWin += f.nombre || 1; return; }
@@ -4494,7 +4494,7 @@ function build3D(){
       const q = f.posw, rd = [q.ny, -q.nx], c = (u, v) => P([q.E + rd[0] * u + q.nx * 0.04, q.N + rd[1] * u + q.ny * 0.04, q.Z + v], 0);
       const A = c(-f.l / 2, -f.h / 2), B = c(f.l / 2, -f.h / 2), C2 = c(f.l / 2, f.h / 2), D = c(-f.l / 2, f.h / 2);
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...B, ...C2, ...A, ...C2, ...D], 3));
-      const on = wSel().has(f.uid), sameT = !on && T3.wselType && f.typeId === T3.wselType, wm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(on ? '#ffd43b' : sameT ? '#ffb347' : '#cfeaff'), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const on = wSel().has(f.uid) || (T3.sel || []).includes('W|' + f.uid), sameT = !on && T3.wselType && f.typeId === T3.wselType, wm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(on ? '#ffd43b' : sameT ? '#ffb347' : wCol(f)), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       wm.userData.win = f.uid; g.add(wm); T3.winPick.push(wm);
       wm.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, B, C2, D, A].map((v) => new THREE.Vector3(...v))), new THREE.LineBasicMaterial({ color: new THREE.Color(on ? '#e8590c' : '#1c2a33') })));
       nWin += f.nombre || 1; return; }
@@ -4520,7 +4520,7 @@ function build3D(){
     const A = c(-f.l / 2, zb), B = c(f.l / 2, zb), C2 = c(f.l / 2, zb + f.h), D = c(-f.l / 2, zb + f.h);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...B, ...C2, ...A, ...C2, ...D], 3)); geo.computeVertexNormals();
     const wi = DC && DC.winOf.get(f), inEnv = wi ? !wi.out : C.counted(f, S.extra);
-    const on = wSel().has(f.uid), sameT = !on && T3.wselType && f.typeId === T3.wselType, wm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(on ? '#ffd43b' : sameT ? '#ffb347' : inEnv ? '#cfeaff' : '#8e979c'), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const on = wSel().has(f.uid) || (T3.sel || []).includes('W|' + f.uid), sameT = !on && T3.wselType && f.typeId === T3.wselType, wm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(on ? '#ffd43b' : sameT ? '#ffb347' : inEnv ? wCol(f) : '#8e979c'), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     wm.userData.win = f.uid; wm.userData.e = e; g.add(wm); T3.winPick.push(wm);
     const fr = new THREE.BufferGeometry().setFromPoints([A, B, C2, D, A].map((v) => new THREE.Vector3(...v)));
     wm.add(new THREE.Line(fr, new THREE.LineBasicMaterial({ color: new THREE.Color(on ? '#e8590c' : '#1c2a33') })));
@@ -4544,6 +4544,8 @@ function build3D(){
     T3.lg.innerHTML = `<div class="lgh">Éléments CECB</div>` + DC.groups.map((G, i) => { const net = G.lines.reduce((a, l) => a + l.net, 0), oris = G.lines.map((l) => l.orientation).filter((o) => o !== 'Horiz'), on = G.lines.some((l) => l.keys.some((k) => sel.has(k)));
       return `<button type="button" data-lg="${i}" class="${on ? 'on' : ''}" title="${esc(G.base + ' — ' + G.type + ' — ' + G.lines.map((l) => l.code + (l.orientation !== 'Horiz' ? ' ' + l.orientation : '') + ' ' + fmt(l.net) + ' m²').join(', '))}"><span class="dot" style="background:${G.col}"></span><span class="nm">${esc(G.base)}${oris.length ? `<span class="note"> · ${esc(oris.map(oriAb).join(', '))}</span>` : ''}</span><span class="mono ar">${fmt(net)}</span></button>`; }).join('') +
       (hasOut ? `<div><span class="dot" style="background:${OUT_COL}"></span>Hors enveloppe</div>` : '') +
+      (() => { const m = new Map(); (S.extra.fenetres || []).forEach((f) => { if(f.l > 0 && f.h > 0){ const c = wCatOf(f); m.set(c, (m.get(c) || 0) + (f.nombre || 1)); } });
+        return m.size > 1 ? [...m].map(([c, n]) => `<div><span class="dot" style="background:${wCol({ type: c === 'Porte' ? 'Porte' : 'Fenêtre', grp: c === 'Fenêtre' || c === 'Porte' ? '' : c })};outline:1px solid var(--line)"></span>${esc(c)} · ${n}</div>`).join('') : ''; })() +
       `<div><span class="dot" style="background:#bfe1f5;outline:1px solid var(--line)"></span>Fenêtres ${T3.nWin} · <span class="dot" style="background:#2f7d3a;height:3px"></span>Ligne de terre</div>`;
     T3.lg.querySelectorAll('[data-lg]').forEach((b) => { b.onclick = () => { T3.sel = DC.groups[+b.dataset.lg].lines.flatMap((l) => l.keys); build3D(); }; });
     renderDecomp(); T3.render(); return; }
@@ -4949,7 +4951,7 @@ function cecbData(){                          // morceaux, lignes CECB, rattache
     let G = groups.find((x) => x.gk === gk); if(!G){ G = { gk, base, type: l.type, col: elemCol(groups.length), lines: [] }; groups.push(G); }
     G.lines.push(l); l.col = G.col; });
   lines.forEach((l) => l.keys.forEach((k) => lineOf.set(k, l)));
-  const wins = (S.extra.fenetres || []).map((f) => { const w = winOf.get(f); return { f, out: w.out, grp: f.type === 'Porte' ? '' : grpOf(f), parent: w.piece && lineOf.get(w.piece.key) ? lineOf.get(w.piece.key).code : '' }; });
+  const wins = (S.extra.fenetres || []).map((f) => { const w = winOf.get(f); return { f, out: w.out, wn: f.wname || '', grp: f.type === 'Porte' ? '' : grpOf(f), parent: w.piece && lineOf.get(w.piece.key) ? lineOf.get(w.piece.key).code : '' }; });
   return { pieces, byKey, lines, groups, lineOf, winOf, wins, open };
 }
 window.cecbData = cecbData;
@@ -5030,8 +5032,9 @@ function drawDecomp(g, DC, P, b, res, ink){
 function selInfo(){ const ks = (T3 && T3.sel) || []; return ks.map((k) => T3.dc && T3.dc.byKey.get(k)).filter(Boolean); }
 function renderDecomp(){
   const DC = T3 && T3.dc; if(!DC) return;
-  const ps = selInfo(), box = $('d3-edit');
-  if(!ps.length){ box.innerHTML = `<div class="note">Cliquez un mur ou un pan de toit (Ctrl/⌘ + clic : plusieurs morceaux · Maj + clic : tout l'élément CECB).</div>
+  const ps = selInfo(), box = $('d3-edit'), wsl = winSelInfo();
+  if(wsl.length && !ps.length) renderWinBox(box, wsl);
+  else if(!ps.length){ box.innerHTML = `<div class="note">Cliquez un mur ou un pan de toit (Ctrl/⌘ + clic : plusieurs morceaux · Maj + clic : tout l'élément CECB).</div>
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${DC.pieces.filter((p) => p.kind === 'plafond' || p.kind === 'sol').map((p) => `<button type="button" class="ghost sm" data-pick="${p.key}">${p.kind === 'sol' ? (/^S\|o/.test(p.key) ? 'Plancher sur l\'extérieur' : /^S\|b/.test(p.key) ? 'Sol partie accolée' : /^S\|x/.test(p.key) ? 'Sol sous-sol ' + p.key.slice(3) : 'Sol / dalle') : /^P\|h/.test(p.key) ? 'Faux-plafond' : 'Plancher des combles'}</button>`).join('')}</div>`; }
   else {
     const kind = ps[0].kind === 'plafond' ? 'toit' : ps[0].kind, same = ps.every((p) => (p.kind === 'plafond' ? 'toit' : p.kind) === kind), A = ps.reduce((s, p) => s + p.area, 0);
@@ -5066,7 +5069,9 @@ function renderDecomp(){
   // tableau des lignes CECB
   const tb = $('d3-lines').tBodies[0], tot = { g: 0, o: 0, n: 0 };
   tb.innerHTML = DC.lines.map((l, i) => { tot.g += l.gross; tot.o += l.open; tot.n += l.net; const on = l.keys.some((k) => (T3.sel || []).includes(k));
-    return `<tr data-l="${i}" class="${on ? 'on' : ''}"><td class="mono" style="white-space:nowrap"><span class="dot" style="background:${l.col}"></span> ${l.code}</td><td title="${esc(l.name)}">${nameSel(l.zone, `class="lnm" data-l="${i}" aria-label="Nom ${l.code}"`)}</td><td> ${esc(l.type)}</td><td>${esc(l.orientation)}</td><td class="n">${fmt(l.gross)}</td><td class="n">${l.open ? fmt(l.open) : '—'}</td><td class="n"><b>${fmt(l.net)}</b></td></tr>`; }).join('');
+    return `<tr data-l="${i}" class="${on ? 'on' : ''}"><td class="mono" style="white-space:nowrap"><span class="dot" style="background:${l.col}"></span> ${l.code}</td><td title="${esc(l.name)}">${nameSel(l.zone, `class="lnm" data-l="${i}" aria-label="Nom ${l.code}"`)}</td><td> ${esc(l.type)}</td><td>${esc(l.orientation)}</td><td class="n">${fmt(l.gross)}</td><td class="n">${l.open ? fmt(l.open) : '—'}</td><td class="n"><b>${fmt(l.net)}</b></td></tr>`; }).join('')
+    + (T3.wlines = winLines(DC)).map((x, i) => { const on = x.uids.some((u) => (T3.sel || []).includes('W|' + u));
+      return `<tr data-wl="${i}" class="${on ? 'on' : ''}"><td class="mono" style="white-space:nowrap"><span class="dot" style="background:${x.cat === 'Porte' ? '#c08457' : '#9fd3ff'}"></span> ${x.code}</td><td>${esc(x.name || '—')} <span class="note">(${x.n} pce${x.n > 1 ? 's' : ''})</span></td><td>${esc(x.cat)}</td><td>${esc(x.o)}</td><td class="n">${fmt(x.A)}</td><td class="n">—</td><td class="n">${fmt(x.A)}</td></tr>`; }).join('');
   $('d3-tot').innerHTML = `<td colspan="4">Enveloppe thermique (${DC.lines.length} éléments${DC.pieces.some((p) => p.type === C.OUT) ? ', hors enveloppe exclus' : ''})</td><td class="n">${fmt(tot.g)}</td><td class="n">${fmt(tot.o)}</td><td class="n"><b>${fmt(tot.n)}</b></td>`;
   const nw = DC.wins.filter((w) => !w.out).length, no = DC.wins.length - nw;
   $('d3-wins').textContent = DC.wins.length ? `${nw} ouverture(s) rattachée(s) à leur élément parent${no ? `, ${no} hors enveloppe` : ''} — surfaces déduites dans la colonne « Ouvertures ».` : 'Aucune ouverture saisie (onglet Plans ou Compléments).';
@@ -5839,7 +5844,8 @@ function bAutoAll(DC){                           // calcule b là où il n'est p
 function renderOcc(){ const o = TH().occ || {}; document.querySelectorAll('#c-occ input[data-k]').forEach((i) => { if(document.activeElement !== i) i.value = o[i.dataset.k] ?? ''; });
   const rb = S.meta && S.meta.regbl; $('c-occ-hint').textContent = rb && rb.logements != null ? `RegBL : ${rb.logements} logement(s).` : ''; }
 $('c-occ').addEventListener('change', (e) => { const i = e.target.closest('input[data-k]'); if(!i) return; const o = TH().occ = TH().occ || {}; const v = numIn(i.value); if(v == null) delete o[i.dataset.k]; else o[i.dataset.k] = v; });
-$('d3-lines').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-l]'); if(!tr || !T3 || !T3.dc || e.target.closest('input,select')) return; T3.sel = T3.dc.lines[+tr.dataset.l].keys.slice(); build3D(); });
+$('d3-lines').addEventListener('click', (e) => { const tw = e.target.closest('tr[data-wl]'); if(tw && T3 && T3.wlines){ const x = T3.wlines[+tw.dataset.wl]; if(x){ T3.sel = x.uids.map((u) => 'W|' + u); T3.wsel = null; build3D(); } return; }
+  const tr = e.target.closest('tr[data-l]'); if(!tr || !T3 || !T3.dc || e.target.closest('input,select')) return; T3.sel = T3.dc.lines[+tr.dataset.l].keys.slice(); build3D(); });
 document.querySelectorAll('[data-view]').forEach((bt) => bt.addEventListener('click', () => {
   if(!T3) return; T3.view = bt.dataset.view; document.querySelectorAll('[data-view]').forEach((x) => x.setAttribute('aria-pressed', x === bt ? 'true' : 'false'));
   $('d3-side').hidden = $('d3-edit').hidden = T3.view === 'ori'; build3D();
@@ -5852,6 +5858,8 @@ function pick3D(ev){
   if(T3.measMode){ measClick(ev, rc); return; }
   if(T3.cutMode){ const p = k && T3.dc && T3.dc.byKey.get(k); if(p) cutAt(hit, p); return; }
   const wh = T3.winPick && rc.intersectObjects(T3.winPick, false)[0];
+  if(wh && (!hit || wh.distance <= hit.distance + 0.1) && !T3.winMode){ const key = 'W|' + wh.object.userData.win, cur = T3.sel || [];   // comme les murs : clic = une, Ctrl/⌘ = ajouter / retirer
+    T3.sel = ev.ctrlKey || ev.metaKey || ev.shiftKey ? (cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key]) : [key]; T3.wsel = null; T3.wsels = null; T3.cutSel = null; build3D(); return; }
   if(wh && (!hit || wh.distance <= hit.distance + 0.1)){ const u = wh.object.userData.win;
     if(ev.ctrlKey || ev.metaKey || ev.shiftKey){ const st = new Set(wSel()); if(st.has(u)) st.delete(u); else st.add(u); T3.wsels = st; T3.wsel = st.size ? [...st][st.size - 1] : null; }
     else { T3.wsels = null; T3.wsel = u; }
@@ -5874,6 +5882,41 @@ function pick3D(ev){
 const WT = () => (S.extra.wtypes = S.extra.wtypes || []);
 // sélection de plusieurs fenêtres (Ctrl/⌘ + clic) : T3.wsels ; T3.wsel = la dernière cliquée
 const wSel = () => (T3 && T3.wsels && T3.wsel && T3.wsels.has(T3.wsel)) ? T3.wsels : new Set(T3 && T3.wsel ? [T3.wsel] : []);
+const WCAT = ['Simple vitrage', 'Double vitrage', 'Double vitrage isolant (IV)', 'Triple vitrage'];
+const WCOL = { 'Fenêtre': '#cfeaff', 'Simple vitrage': '#ff8a8a', 'Double vitrage': '#7cc4ff', 'Double vitrage isolant (IV)': '#5fe0c8', 'Triple vitrage': '#b69cff', 'Porte': '#d9a066' };
+function wCol(f){ const c = wCatOf(f); if(WCOL[c]) return WCOL[c]; let h = 0; for(const ch of c) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h},70%,72%)`; }
+const wCatOf = (f) => f.type === 'Porte' ? 'Porte' : (grpOf(f) || 'Fenêtre');
+const winSelInfo = () => ((T3 && T3.sel) || []).filter((k) => /^W\|/.test(k)).map((k) => (S.extra.fenetres || []).find((f) => f.uid === k.slice(2))).filter(Boolean);
+function winLines(DC){   // lignes « comme les murs » : type (catégorie) + nom + orientation
+  const g = new Map(); (DC.wins || []).filter((w) => !w.out && w.f.l > 0 && w.f.h > 0).forEach((w) => { const f = w.f, o = f.facade || '?', cat = wCatOf(f), k = [cat, f.wname || '', o].join('|');
+    const x = g.get(k) || { cat, name: f.wname || '', o, n: 0, A: 0, uids: [] }; x.n += f.nombre || 1; x.A += (f.nombre || 1) * f.l * f.h; x.uids.push(f.uid); g.set(k, x); });
+  const arr = [...g.values()].sort((a, c) => (a.cat === 'Porte') - (c.cat === 'Porte') || a.cat.localeCompare(c.cat) || a.name.localeCompare(c.name) || a.o.localeCompare(c.o));
+  let nf = 0, np = 0; arr.forEach((x) => { x.code = x.cat === 'Porte' ? `Po-${++np}` : `Fe-${++nf}`; }); return arr; }
+function renderWinBox(box, fs){
+  const cats = [...new Set(fs.map(wCatOf))], cur = cats.length === 1 ? cats[0] : '', door = fs.every((f) => f.type === 'Porte');
+  const names = [...new Set(fs.map((f) => f.wname || ''))], curN = names.length === 1 ? names[0] : null, A = fs.reduce((a, f) => a + (f.nombre || 1) * f.l * f.h, 0), f0 = fs[0];
+  const facs = [...new Set(fs.map((f) => f.facade || ''))], allNames = [...new Set((S.extra.fenetres || []).map((f) => f.wname).filter(Boolean))];
+  const opts = [...new Set(['Fenêtre', ...WCAT, ...winGroups()])];
+  box.innerHTML = `<div class="d3h">${fs.length === 1 ? `${f0.type === 'Porte' ? 'Porte' : 'Fenêtre'} ${esc(f0.typeId || '')} ${fmt(f0.l)} × ${fmt(f0.h)} m — ${esc(f0.facade || '')}` : `${fs.length} ouvertures`} <span class="note">${fmt(A)} m²</span></div>
+    <label for="d3-wnm">Nom <span class="note">(même nom + même type + même orientation = une ligne)</span></label><input id="d3-wnm" list="d3-wnm-dl" value="${esc(curN || '')}" placeholder="${curN == null ? '— plusieurs —' : '(sans nom)'}" style="width:100%;margin-bottom:6px"><datalist id="d3-wnm-dl">${allNames.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+    <label for="d3-wty">Type</label>${door ? '<div class="note">Porte (le genre se change dans le type de fenêtre, mode Fenêtres)</div>' : `<select id="d3-wty">${cur ? '' : '<option selected disabled>— plusieurs —</option>'}${opts.map((o) => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('')}<option value="__new">Autre type…</option></select>`}
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">
+      ${fs.length === 1 && f0.typeId ? `<button type="button" class="ghost sm" id="d3-wsame">Tous les ${esc(f0.typeId)}</button>` : ''}
+      ${facs.length === 1 && facs[0] ? `<button type="button" class="ghost sm" id="d3-wfac">Toute la façade ${esc(facs[0])}</button>` : ''}
+      <button type="button" class="ghost sm" id="d3-wall">Toutes les ouvertures</button>
+      <button type="button" class="ghost sm" id="d3-wdef">Type par défaut</button><button type="button" class="ghost sm" id="d3-clear">Désélectionner</button></div>
+    <p class="note" style="margin:6px 0 0">Clic : une ouverture · Ctrl (⌘) + clic : ajouter / retirer. U, g… par type : onglet CECB.</p>`;
+  const done = (msg) => { wChanged(); build3D(); if(msg) hint3(msg); };
+  const pick = (pred) => { T3.sel = (S.extra.fenetres || []).filter(pred).map((f) => 'W|' + f.uid); build3D(); };
+  if($('d3-wty')) $('d3-wty').onchange = (e) => { let v = e.target.value; if(v === '__new'){ v = (prompt('Nouveau type de fenêtre (p. ex. « Bois DV 1985 », « PVC TV 2015 ») :') || '').trim(); if(!v){ renderDecomp(); return; } }
+    fs.forEach((f) => { if(f.type === 'Porte') return; if(v === 'Fenêtre') delete f.grp; else f.grp = v; }); done(`${fs.length} ouverture(s) : ${v}`); };
+  $('d3-wnm').onchange = (e) => { const v = e.target.value.trim(); fs.forEach((f) => { if(v) f.wname = v; else delete f.wname; }); done(); };
+  if($('d3-wsame')) $('d3-wsame').onclick = () => pick((f) => f.typeId === f0.typeId);
+  if($('d3-wfac')) $('d3-wfac').onclick = () => pick((f) => f.facade === facs[0] && f.l > 0);
+  $('d3-wall').onclick = () => pick((f) => f.l > 0 && f.h > 0);
+  $('d3-wdef').onclick = () => { fs.forEach((f) => { delete f.grp; delete f.wname; }); done(); };
+  $('d3-clear').onclick = () => { T3.sel = []; build3D(); };
+}
 const WGRP_PRESET = ['Simple vitrage', 'Double vitrage', 'Double vitrage isolant (IV)', 'Triple vitrage', 'Porte-fenêtre DV', 'Porte-fenêtre TV'];
 // nom (catégorie) d'une fenêtre : le sien, sinon celui de son type — chaque nom = ses propres valeurs U, g… et ses lignes CECB
 function grpOf(f){ if(f.grp && String(f.grp).trim()) return String(f.grp).trim(); const t = f.typeId && (S.extra.wtypes || []).find((x) => x.id === f.typeId); return t && t.grp ? String(t.grp).trim() : ''; }
@@ -5894,11 +5937,13 @@ function wParts(){
 }
 function wSync(){                           // régénère les ouvertures de la saisie rapide, met à jour celles posées en 3D
   const ts = WT(), byId = new Map(ts.map((t) => [t.id, t])), q = S.extra.wqty || {};
+  const keepQ = new Map((S.extra.fenetres || []).filter((f) => f.gen === 'quick' && (f.grp || f.wname)).map((f) => [f.uid, { grp: f.grp, wname: f.wname }]));
   S.extra.fenetres = (S.extra.fenetres || []).filter((f) => f.gen !== 'quick' && !(f.gen === '3d' && !byId.has(f.typeId)));
   S.extra.fenetres.forEach((f) => { if(f.gen === '3d'){ const t = byId.get(f.typeId); f.l = t.l; f.h = t.h; f.type = wType(t.kind); if(t.kind === 'Velux') f.velux = true; else delete f.velux; } });
   Object.entries(q).forEach(([k, n]) => { const [id, ori, zone] = k.split('|'), t = byId.get(id); if(!t || !(n > 0)) return;
     if((t.kind === 'Velux') !== /^Pan /.test(ori)) return;               // velux : pans de toit ; fenêtres, portes : façades
     S.extra.fenetres.push({ uid: 'q|' + k, gen: 'quick', typeId: id, type: wType(t.kind), velux: t.kind === 'Velux' || undefined, niveau: /^Pan /.test(ori) ? 'Combles' : '', facade: ori, part: zone || null, nombre: n, l: t.l, h: t.h, note: `saisie rapide ${id}` }); });
+  S.extra.fenetres.forEach((f) => { const k = f.gen === 'quick' && keepQ.get(f.uid); if(k){ if(k.grp) f.grp = k.grp; if(k.wname) f.wname = k.wname; } });
 }
 function renderQuick(){
   const box = $('qw'); if(!box) return; const ts = WT(), parts = wParts(), q = S.extra.wqty || {};
