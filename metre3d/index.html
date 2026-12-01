@@ -1895,10 +1895,13 @@ body.noscroll{overflow:hidden}
     if (parts.length < 2) return null; const tot = parts.reduce((s, x) => s + x.area, 0);
     parts.sort((a, c) => a.c[0] - c.c[0] || a.c[1] - c.c[1]); parts.forEach((x) => { x.f = x.area / tot; }); return parts;
   }
-  const segHitsPan = (p, A, B) => { for (let k = 1; k < 40; k++) { const x = A[0] + (B[0] - A[0]) * k / 40, y = A[1] + (B[1] - A[1]) * k / 40; if ((p.faces || []).some((f) => inRing(f, x, y))) return true; } return false; };
+  // division du toit : la droite des 2 points traverse tout le toit (prolongée de 60 m de chaque côté)
+  const rlExt = (l) => { const dx = l.B[0] - l.A[0], dy = l.B[1] - l.A[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m; return { A: [l.A[0] - ux * 60, l.A[1] - uy * 60], B: [l.B[0] + ux * 60, l.B[1] + uy * 60] }; };
+  const segHitsPan = (p, A, B) => { const n = Math.max(40, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.2)); for (let k = 1; k < n; k++) { const x = A[0] + (B[0] - A[0]) * k / n, y = A[1] + (B[1] - A[1]) * k / n; if ((p.faces || []).some((f) => inRing(f, x, y))) return true; } return false; };
   function roofSplit(res, extra, i) {
     const p = res.pans[i], cs = ((extra && extra.rcuts) || []).filter((c) => c && isFinite(c.E) && isFinite(c.dx) && roofPanOf(res, c) === i);
     roofLinks(res, extra).forEach((l) => { if (segHitsPan(p, l.A, l.B)) cs.push({ E: l.A[0], N: l.A[1], dx: l.B[0] - l.A[0], dy: l.B[1] - l.A[1] }); });
+    ((extra && extra.rlines) || []).forEach((l) => { if (!l || !l.A || !l.B) return; const X = rlExt(l); if (segHitsPan(p, X.A, X.B)) cs.push({ E: l.A[0], N: l.A[1], dx: l.B[0] - l.A[0], dy: l.B[1] - l.A[1] }); });   // division du toit en 2 clics
     if (!cs.length || !p.faces) return null;
     const big = 1e3, half = (c, sgn) => { const m = Math.hypot(c.dx, c.dy) || 1, ux = c.dx / m, uy = c.dy / m, nx = -uy * sgn, ny = ux * sgn;
       const A = [c.E - ux * big, c.N - uy * big], B = [c.E + ux * big, c.N + uy * big]; return [[A, B, [B[0] + nx * big, B[1] + ny * big], [A[0] + nx * big, A[1] + ny * big], A]]; };
@@ -1931,7 +1934,14 @@ body.noscroll{overflow:hidden}
     const Hc = combP ? (isFinite(extra.plafZ) ? zr0 + extra.plafZ : Math.max(...pitched.map((p) => p.zmin))) : null;
     if (combP) res.plafHc = Hc;
     // combles partiels : toits exclus du faux-plafond (p. ex. aile plus basse, entièrement chauffée)
-    const plafOff = new Set(combP ? (extra.plafOff || []) : []);
+    const plafOff = new Set(combP ? (extra.plafOff || []) : []), plafOffK = new Set(combP ? (extra.plafOffK || []) : []);
+    const RS = res.pans.map((p, i) => roofSplit(res, extra, i));
+    // partie de toit au-dessus d'un point (x, y) : pan le plus haut, puis morceau de la division ; chaud = exclu du faux-plafond
+    const warmAt = (x, y, zAbove) => { let best = -1, bz = Infinity, top = -Infinity, bt = -1; res.pans.forEach((pp, i) => (pp.faces || []).forEach((f) => { if (!pointInRing(x, y, f)) return; const pl = planeZ(f), z = pl ? pl.z(x, y) : -Infinity;
+        if (zAbove != null) { if (z > zAbove && z < bz) { bz = z; best = i; } } else if (z > top) { top = z; bt = i; } }));
+      const i = zAbove != null ? best : bt; if (i < 0) return null; if (plafOff.has(i)) return true;
+      const parts = RS[i]; if (!parts) return false;
+      const r = parts.find((q) => q.polys.some((pl) => pl.mp.some((pg) => pointInRing(x, y, pg[0])))); return !!(r && plafOffK.has(`T|${i}|r${r.sig}`)); };
     const panAt = (x, y) => { let best = -1, bz = -Infinity; res.pans.forEach((p, i) => (p.faces || []).forEach((f) => { if (!pointInRing(x, y, f)) return; const pl = planeZ(f), z = pl ? pl.z(x, y) : -Infinity; if (z > bz) { bz = z; best = i; } })); return best; };
     // découpe par niveaux (étages d'isolation différente) : cotes saisies, même référence que la base de l'enveloppe
     const zr = res.zRefB != null ? res.zRefB : res.tRef, cuts = (extra.cuts || []).filter((x) => x && isFinite(x.z)).map((x) => ({ z: zr + x.z, name: x.name || '', off: x.off || [] })).sort((a, c) => a.z - c.z);
@@ -1997,10 +2007,10 @@ body.noscroll{overflow:hidden}
             : e.split ? (band === 'pignon' && (combNC || combP) ? OUT : 'Contre chauffé')
             : band === 'pignon' ? (combNC || combP ? OUT : 'Mur extérieur') : (ter === 'hs' ? 'Mur extérieur' : terT);
           const key = `M|${i}|${band}|${ter}` + (zone != null ? `|z${zone}` : '') + (vj != null ? `|v${vj}` : '') + (g ? '|g' : '');
-          if (combP && plafOff.size && band === 'pignon' && def === OUT) {   // sous un toit non coupé par le faux-plafond : mur chauffé
+          if (combP && (plafOff.size || plafOffK.size) && band === 'pignon' && def === OUT) {   // sous un toit non coupé par le faux-plafond : mur chauffé
             let s0 = Infinity, s1 = -Infinity; poly.forEach((pg) => pg[0].forEach(([sv]) => { s0 = Math.min(s0, sv); s1 = Math.max(s1, sv); }));
             const iv = []; const N = Math.max(2, Math.ceil((s1 - s0) / 0.25));
-            for (let k = 0; k < N; k++) { const sa = s0 + (s1 - s0) * k / N, sb = s0 + (s1 - s0) * (k + 1) / N, sm = (sa + sb) / 2, x = e.p1[0] + e.u[0] * sm - e.n[0] * 0.3, y = e.p1[1] + e.u[1] * sm - e.n[1] * 0.3, w = plafOff.has(panAt(x, y));
+            for (let k = 0; k < N; k++) { const sa = s0 + (s1 - s0) * k / N, sb = s0 + (s1 - s0) * (k + 1) / N, sm = (sa + sb) / 2, x = e.p1[0] + e.u[0] * sm - e.n[0] * 0.3, y = e.p1[1] + e.u[1] * sm - e.n[1] * 0.3, w = warmAt(x, y) === true;
               if (w) { if (iv.length && Math.abs(iv[iv.length - 1][1] - sa) < 1e-6) iv[iv.length - 1][1] = sb; else iv.push([sa, sb]); } }
             if (iv.length) { let warm = []; try { warm = PC.intersection(poly, PC.union(...iv.map(([a, b]) => [[[a - 0.01, -big], [b + 0.01, -big], [b + 0.01, big], [a - 0.01, big], [a - 0.01, -big]]]))); } catch (err) { warm = []; }
               const Aw = mpArea(warm);
@@ -2022,11 +2032,10 @@ body.noscroll{overflow:hidden}
       const under = res.extru && res.extru.zB != null && wTop <= res.extru.zB + 0.05;   // mur d'un sous-sol extrudé, sous le bâtiment
       // combles partiels : mur dont le volume intérieur est sous un toit exclu du faux-plafond → chauffé, pas coupé
       let warmW = false;
-      if (combP && plafOff.size && w.poly && w.o && w.t) { let sm = 0, zm = 0, nn = 0; w.poly.forEach((pg) => pg[0].forEach(([sv, z]) => { sm += sv; zm += z; nn++; })); sm /= nn; zm /= nn;
+      if (combP && (plafOff.size || plafOffK.size) && w.poly && w.o && w.t) { let sm = 0, zm = 0, nn = 0; w.poly.forEach((pg) => pg[0].forEach(([sv, z]) => { sm += sv; zm += z; nn++; })); sm /= nn; zm /= nn;
         const nx = w.t[1], ny = -w.t[0];
-        for (const sg of [1, -1]) { const x = w.o[0] + w.t[0] * sm + nx * sg * 0.4, y = w.o[1] + w.t[1] * sm + ny * sg * 0.4; let best = -1, bz = Infinity;
-          res.pans.forEach((pp, i) => (pp.faces || []).forEach((f) => { if (!pointInRing(x, y, f)) return; const pl = planeZ(f), z = pl ? pl.z(x, y) : -Infinity; if (z > zm && z < bz) { bz = z; best = i; } }));
-          if (best >= 0 && plafOff.has(best)) { warmW = true; break; } } }
+        for (const sg of [1, -1]) { const x = w.o[0] + w.t[0] * sm + nx * sg * 0.4, y = w.o[1] + w.t[1] * sm + ny * sg * 0.4;
+          if (warmAt(x, y, zm) === true) { warmW = true; break; } } }
       const def =  w.split ? 'Contre chauffé' : under ? (res.tRef - (res.zDeep != null ? res.zDeep : wTop) > 2 ? 'Contre terrain >2 m' : 'Contre terrain ≤ 2 m') : warmW ? 'Mur extérieur' : (combNC && w.roof) || (combP && w.roof && wz >= Hc - 0.05) ? OUT : 'Mur extérieur';
       const def0 = def;
       // coupes horizontales : murs en retrait découpés comme les façades ; murs dans la toiture d'un seul morceau (comme le pignon)
@@ -2062,10 +2071,12 @@ body.noscroll{overflow:hidden}
       return [lo, hi]; };
     res.pans.forEach((p, i) => { if (!(p.A >= 0.05)) return;               // pan entièrement hors emprise (débord de toit)
       const flat = p.az == null || p.tilt <= 3, key = `T|${i}`, def = combNC && !flat ? OUT : flat ? 'Toit plat / terrasse' : 'Toit en pente', o = flat ? 'Horiz' : sector(p.az);
-      const lab0 = flat ? 'Toit plat' : `Pan de toit ${o} (${fmt(p.tilt, 0)}°)`, parts = roofSplit(res, extra, i);
+      const lab0 = flat ? 'Toit plat' : `Pan de toit ${o} (${fmt(p.tilt, 0)}°)`, parts = RS[i];
       if (combP && !flat && p.faces && !plafOff.has(i)) {
         const base = parts || [{ sig: null, area: p.A, polys: p.faces.map((f) => { const pl = planeZ(f); return pl ? { mp: [[[...f.map((q) => [q[0], q[1]]), [f[0][0], f[0][1]]]]], n: pl.n, p0: pl.p0 } : null; }).filter(Boolean) }];
-        base.forEach((r, k) => { const [lo, hi] = hSplit(r.polys), k0 = r.sig == null ? key : `T|${i}|r${r.sig}`, zn = r.sig == null ? null : `partie ${k + 1}`;
+        base.forEach((r, k) => { const k0 = r.sig == null ? key : `T|${i}|r${r.sig}`, zn = r.sig == null ? null : `partie ${k + 1}`;
+          if (plafOffK.has(k0)) { const name = nm(k0, zn); P.push({ key: k0, kind: 'toit', pan: i, orientation: o, area: r.area, def, type: adj[k0] || def, zone: name, custom: !!(name && name !== zn), rpolys: r.polys, label: `${lab0}${name ? ' — ' + name : ''} — sans plancher des combles (chauffé jusqu'au toit)` }); return; }
+          const [lo, hi] = hSplit(r.polys);
           if (lo.area > 0.05) { const name = nm(k0, zn); P.push({ key: k0, kind: 'toit', pan: i, orientation: o, area: lo.area, def, type: adj[k0] || def, zone: name, custom: !!(name && name !== zn), rpolys: lo.polys, label: `${lab0}${name ? ' — ' + name : ''} — sous le faux-plafond (chauffé)` }); }
           if (hi.area > 0.05) { const kh = k0 + '|h', name = nm(kh); P.push({ key: kh, kind: 'toit', pan: i, orientation: o, area: hi.area, def: OUT, type: adj[kh] || OUT, zone: name, custom: !!name, rpolys: hi.polys, label: `${lab0}${zn ? ' — ' + zn : ''} — au-dessus du faux-plafond (combles froids)` }); } });
         return; }
@@ -2078,6 +2089,18 @@ body.noscroll{overflow:hidden}
       U2.map((pg) => ({ pg, A: Math.abs(ringArea(pg[0].slice(0, -1))) - pg.slice(1).reduce((a, h) => a + Math.abs(ringArea(h.slice(0, -1))), 0) })).filter((x) => x.A > 0.2).sort((a, c) => c.A - a.A)
         .forEach((x, k) => { const key = k ? `P|h|${k}` : 'P|h', def = 'Plafond/grenier contre non-chauffé', name = nm(key);
           P.push({ key, kind: 'plafond', orientation: 'Horiz', area: x.A, z: Hc, poly2d: x.pg.map((r) => r.slice(0, -1)), def, type: adj[key] || def, zone: name, custom: !!name, label: `Faux-plafond contre combles froids (cote ${fmt(Hc - zr0, 2)} m / ±0.00)` }); }); }
+    // division du toit en 2 clics : mur pignon entre une partie aux combles froids et une partie chauffée jusqu'au toit → contre non chauffé
+    if (combP) ((extra && extra.rlines) || []).forEach((l0, k) => { if (!l0 || !l0.A || !l0.B) return; const l = rlExt(l0), dx = l.B[0] - l.A[0], dy = l.B[1] - l.A[1], Ln = Math.hypot(dx, dy); if (Ln < 0.3) return;
+      const u = [dx / Ln, dy / Ln], nv = [-u[1], u[0]], N = Math.max(4, Math.ceil(Ln / 0.2)), cols = [];
+      for (let j = 0; j <= N; j++) { const t = Ln * j / N, x = l.A[0] + u[0] * t, y = l.A[1] + u[1] * t; let zr = -Infinity;
+        res.pans.forEach((pp) => (pp.faces || []).forEach((f) => { if (!pointInRing(x, y, f)) return; const pl = planeZ(f); if (pl) zr = Math.max(zr, pl.z(x, y)); }));
+        const wa = warmAt(x + nv[0] * 0.3, y + nv[1] * 0.3), wb = warmAt(x - nv[0] * 0.3, y - nv[1] * 0.3);
+        cols.push({ t, z: zr, on: isFinite(zr) && zr > Hc + 0.02 && wa != null && wb != null && wa !== wb, sg: wa ? -1 : 1 }); }
+      let run = []; const flush = () => { if (run.length >= 2) { const ring = [[run[0].t, Hc], [run[run.length - 1].t, Hc], ...run.slice().reverse().map((c) => [c.t, c.z]), [run[0].t, Hc]], A = mpArea([[ring]]);
+          if (A > 0.2) { const key = `M|g${k}|${Math.round(run[0].t * 10)}`, def = 'Contre non chauffé (non iso. e/o non étanch. à l\'air)', sg = run[0].sg, o2 = sector(azimuth(nv[0] * sg, nv[1] * sg)), name = nm(key);
+            P.push({ key, kind: 'mur', edge: -1, band: 'toiture', ter: 'hs', orientation: o2, plane: { poly: [[ring]], o: [l.A[0], l.A[1]], t: u }, area: A, def, type: adj[key] || def, zone: name, custom: !!name,
+              label: 'Mur pignon entre la partie chauffée jusqu\'au toit et les combles froids' }); } } run = []; };
+      cols.forEach((c) => { if (c.on) run.push(c); else flush(); }); flush(); });
     const FPS = splitFootprint(res, extra);
     if (zEave != null && FPS) { const def = combNC ? 'Plafond/grenier contre non-chauffé' : OUT;
       FPS.forEach((x, k) => { const key = `P|0|r${k}`, zn = `partie ${k + 1}`, name = nm(key, zn);
@@ -2184,7 +2207,7 @@ body.noscroll{overflow:hidden}
   }
 
   const defB = (x) => (/^Mur extérieur|^Façade ventilée|^Toit|^Contre extérieur/.test(x.type) ? 1 : x.type === 'Contre chauffé' ? 0 : null);
-  const api = { ringArea, cleanNubs, pocketBetween, extendBuilding, extrudeBuilding, extZ, extRings, prismFromRoof, roofPanOf, roofLinks, segHitsPan, vcutsOf, edgeAt, edgeGrid, gableBase, nameKey, splitBuilding, splitBuildingPoly, computeFootprint, defB, bottomFaces, decompose, cecbLines, TYPES, OUT, counted, SECTORS, sector, sectorMargin, buildBuildings, pickBuilding, neighboursOf, analyse, groupsOf,
+  const api = { rlExt, ringArea, cleanNubs, pocketBetween, extendBuilding, extrudeBuilding, extZ, extRings, prismFromRoof, roofPanOf, roofLinks, segHitsPan, vcutsOf, edgeAt, edgeGrid, gableBase, nameKey, splitBuilding, splitBuildingPoly, computeFootprint, defB, bottomFaces, decompose, cecbLines, TYPES, OUT, counted, SECTORS, sector, sectorMargin, buildBuildings, pickBuilding, neighboursOf, analyse, groupsOf,
     buildHypotheses, fillWorkbook, regblParse, fmt, r2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Metre3D = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -5047,14 +5070,22 @@ function renderDecomp(){
         ${!oneLine && ln1 && ln1.keys.length > 1 && ps.every((p) => DC.lineOf.get(p.key) === ln1) ? `<button type="button" class="ghost sm" id="d3-line">Tout l'élément ${esc(ln1.code)} (${ln1.keys.length} morceaux)</button>` : ''}
         ${ps.length === 1 && ps[0].kind === 'mur' ? `<button type="button" class="ghost sm" id="d3-all">Toute la façade ${esc(ps[0].orientation)} (même partie)</button>` : ''}
         ${ps.length === 1 && ps[0].zone ? `<button type="button" class="ghost sm" id="d3-zone">Tous les murs « ${esc(ps[0].zone)} »</button>` : ''}
-        ${S.extra.combles === 'partiels' && ps.every((p) => p.kind === 'toit' && p.pan != null) ? (() => { const off = new Set(S.extra.plafOff || []), all = ps.every((p) => off.has(p.pan));
+        ${S.extra.combles === 'partiels' && ps.every((p) => p.kind === 'toit' && p.pan != null) ? (() => { const off = new Set(S.extra.plafOff || []), offK = new Set(S.extra.plafOffK || []), bk = (p) => p.key.replace(/\|h$/, ''), all = ps.every((p) => /^T\|\d+\|r/.test(p.key) ? offK.has(bk(p)) : off.has(p.pan));
           return `<button type="button" class="ghost sm" id="d3-plafoff" title="Combles partiels : ce toit est-il coupé par le faux-plafond ?">${all ? '✂ Couper ce toit au faux-plafond' : 'Ne pas couper ce toit (chauffé jusqu\'au toit)'}</button>`; })() : ''}
         <button type="button" class="ghost sm" id="d3-def">Type par défaut</button><button type="button" class="ghost sm" id="d3-clear">Désélectionner</button></div>`;
     if($('d3-type')) $('d3-type').onchange = (e) => setType(ps, e.target.value);
     $('d3-name').onchange = (e) => applyName(ps.map((p) => p.key), e.target.value);
     if($('d3-all')) $('d3-all').onclick = () => { const p = ps[0]; T3.sel = DC.pieces.filter((q) => q.kind === 'mur' && q.orientation === p.orientation && q.band === p.band && q.ter === p.ter && q.zone === p.zone).map((q) => q.key); build3D(); };
     if($('d3-line')) $('d3-line').onclick = () => { T3.sel = ln1.keys.slice(); build3D(); };
-    if($('d3-plafoff')) $('d3-plafoff').onclick = () => { const off = new Set(S.extra.plafOff || []), pans0 = [...new Set(ps.map((p) => p.pan))], all = pans0.every((i) => off.has(i));
+    if($('d3-plafoff')) $('d3-plafoff').onclick = () => {
+      // zone du toit délimitée par les divisions (même côté de chaque ligne) : toutes les parties de cette zone, sur tous les pans
+      const RL = S.extra.rlines || [], cen = (q) => { const r = q.rpolys && q.rpolys[0] && q.rpolys[0].mp[0] && q.rpolys[0].mp[0][0]; if(!r) return null; return r.reduce((a, v) => [a[0] + v[0] / r.length, a[1] + v[1] / r.length], [0, 0]); };
+      const zsig = (c) => RL.map((l) => ((l.B[0] - l.A[0]) * (c[1] - l.A[1]) - (l.B[1] - l.A[1]) * (c[0] - l.A[0])) > 0 ? '1' : '0').join('');
+      const sel0 = ps.filter((p) => /^T\|\d+\|r/.test(p.key)), sigs = new Set(sel0.map(cen).filter(Boolean).map(zsig));
+      const parts = [...new Set([...sel0, ...(RL.length ? DC.pieces.filter((q) => q.kind === 'toit' && /^T\|\d+\|r/.test(q.key) && cen(q) && sigs.has(zsig(cen(q)))) : [])].map((p) => p.key.replace(/\|h$/, '')))];
+      if(parts.length){ const offK = new Set(S.extra.plafOffK || []), allK = parts.every((k) => offK.has(k)); parts.forEach((k) => { if(allK) offK.delete(k); else offK.add(k); });   // morceau de toit divisé
+        S.extra.plafOffK = [...offK]; T3.sel = []; complementsChanged(); hint3(allK ? 'Partie de toit coupée au plancher des combles.' : 'Partie de toit chauffée jusqu\'au toit : mur pignon contre non chauffé créé sur la division.'); return; }
+      const off = new Set(S.extra.plafOff || []), pans0 = [...new Set(ps.map((p) => p.pan))], all = pans0.every((i) => off.has(i));
       // même toit continu : pans voisins (arête commune en plan) de même pente et orientation, de proche en proche
       const PN = S.res.pans, pts = (i) => (PN[i].faces || []).flat(), near = (i, j) => { const A = pts(i), B = pts(j); return A.some((a) => B.some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.15 && Math.abs(a[2] - b[2]) < 0.3)); };
       const same = (i, j) => { const a = PN[i], b = PN[j], fa = a.az == null || a.tilt <= 3, fb = b.az == null || b.tilt <= 3; if(fa || fb) return fa && fb; const da = Math.abs(((a.az - b.az) % 360 + 540) % 360 - 180); return Math.abs(a.tilt - b.tilt) < 6 && da < 20; };
@@ -5123,8 +5154,9 @@ function setCutMode(m){
   if(!T3) return; T3.cutMode = T3.cutMode === m ? null : m; if(!T3.cutMode) ghostOff(); if(T3.cutMode && T3.measMode){ T3.measMode = false; T3.meas = []; $('d3-meas').setAttribute('aria-pressed', 'false'); }
   $('d3-hcut').setAttribute('aria-pressed', T3.cutMode === 'h' ? 'true' : 'false'); $('d3-vcut').setAttribute('aria-pressed', T3.cutMode === 'v' ? 'true' : 'false');
   T3.r.domElement.style.cursor = T3.cutMode ? 'crosshair' : '';
-  $('d3-tip').textContent = T3.cutMode === 'h' ? 'Coupe horizontale : cliquez sur une façade à la hauteur voulue (toutes les façades, pignon entier) ou sur un pan de toit (coupe parallèle à l\'égout) · glisser une ligne rouge pour la déplacer · Échap : terminer'
-    : T3.cutMode === 'v' ? 'Coupe verticale : cliquez sur la façade à l\'endroit du changement (accroche aux angles et aux tableaux de fenêtres) ou sur un pan de toit (coupe dans le sens de la pente) · sélectionnée, T la relie à la toiture · glisser une ligne rouge pour la déplacer · Échap : terminer'
+  T3.rlA = null;
+  $('d3-tip').textContent = T3.cutMode === 'h' ? 'Coupe horizontale : cliquez sur une façade sous l\'égout (toutes les façades) · sur le toit ou un pignon : plancher des combles (au-dessus non chauffé) · glisser une ligne pour la déplacer (accroche aux niveaux, Maj : 10 cm) · Échap : terminer'
+    : T3.cutMode === 'v' ? 'Coupe verticale : cliquez sur la façade à l\'endroit du changement (accroche aux angles et aux tableaux de fenêtres) · sur le toit : 2 points (accroche aux angles et arêtes) = division du toit seul · sélectionnée, T la relie à la toiture · glisser une ligne rouge pour la déplacer · Échap : terminer'
     : '';
 }
 // ---- mesurette : 2 clics sur le bâtiment (accroche aux sommets à 14 px), distance 3D, en plan et dénivelé
@@ -5178,12 +5210,39 @@ function jambsOf(e){ const out = [];
   (S.extra.fenetres || []).forEach((f) => { if(!f.pos || !f.facade || /^Pan /.test(f.facade) || !(f.l > 0)) return; const loc = locateOn(f.facade, f.pos.s); if(!loc || loc.e !== e) return; out.push(loc.sl - f.l / 2, loc.sl + f.l / 2); });
   return out; }
 const snapTo = (s, list, tol) => { let b = null; list.forEach((j) => { if(Math.abs(j - s) < tol && (b == null || Math.abs(j - s) < Math.abs(b - s))) b = j; }); return b; };
-function cutAt(hit, p){
+// ---- point accroché sur le toit : sommets des pans (14 px), sinon arêtes des pans (10 px), sinon point cliqué
+function roofSnap(ev, hit){
+  const r = T3.r.domElement.getBoundingClientRect(), sx = ev.clientX - r.left, sy = ev.clientY - r.top, o = T3.o;
+  const scr = (q) => { const v = new THREE.Vector3(q[0] - o[0], q[2] - o[2], -(q[1] - o[1])).project(T3.cam); return [(v.x + 1) / 2 * r.width, (-v.y + 1) / 2 * r.height, v.z]; };
+  let best = null, bd = 14, kind = '';
+  S.res.pans.forEach((pp) => (pp.faces || []).forEach((f) => f.forEach((q) => { const w = scr(q); if(w[2] > 1) return; const d = Math.hypot(w[0] - sx, w[1] - sy); if(d < bd){ bd = d; best = q; kind = 'angle'; } })));
+  if(!best){ bd = 10; S.res.pans.forEach((pp) => (pp.faces || []).forEach((f) => f.forEach((a, i) => { const c = f[(i + 1) % f.length], A = scr(a), B = scr(c); if(A[2] > 1 || B[2] > 1) return;
+    const dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((sx - A[0]) * dx + (sy - A[1]) * dy) / L2)), d = Math.hypot(sx - A[0] - k * dx, sy - A[1] - k * dy);
+    if(d < bd){ bd = d; best = [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k, a[2] + (c[2] - a[2]) * k]; kind = 'arête'; } }))); }
+  if(best) return { E: best[0], N: best[1], Z: best[2], kind };
+  return { E: hit.point.x + o[0], N: o[1] - hit.point.z, Z: hit.point.y + o[2], kind: '' };
+}
+// ---- division du toit en 2 clics (uniquement le toit) ; avec des combles partiels, mur pignon contre non chauffé entre partie chauffée et partie froide
+function rlineClick(ev, hit){
+  const q = roofSnap(ev, hit);
+  if(!T3.rlA){ T3.rlA = q; hint3(`Division du toit : 1er point posé${q.kind ? ' (' + q.kind + ')' : ''} — cliquez le 2e point sur le toit · Échap : annuler`); return; }
+  const A = T3.rlA; T3.rlA = null; ghostOff(); if(Math.hypot(q.E - A.E, q.N - A.N) < 0.3){ hint3('Points trop proches.'); return; }
+  (S.extra.rlines = S.extra.rlines || []).push({ A: [+A.E.toFixed(3), +A.N.toFixed(3)], B: [+q.E.toFixed(3), +q.N.toFixed(3)] });
+  T3.sel = []; complementsChanged(); hint3('Toit divisé. Sélectionnez une partie puis « Ne pas couper ce toit » pour la chauffer jusqu\'au toit (combles partiels). Clic sur la ligne + Suppr : enlever.');
+}
+// ---- plancher des combles posé par la coupe horizontale (sur le toit ou le pignon) : combles partiels à cette cote
+function plafAt(Z){
+  const zr = plafZr(), zs = prompt(`Plancher des combles : cote en m par rapport au ${zeroTxt()} — au-dessus, combles non chauffés (toit en transparence) :`, (Math.round((Z - zr) * 100) / 100).toFixed(2)); if(zs == null) return;
+  const v = Math.round(parseFloat(String(zs).replace(',', '.')) * 100) / 100; if(!isFinite(v)){ hint3('Cote non valable.'); return; }
+  S.extra.combles = 'partiels'; S.extra.plafZ = v; const r = document.querySelector('input[name=combles][value=partiels]'); if(r) r.checked = true; const i = $('c-plafz'); if(i) i.value = v;
+  T3.sel = []; complementsChanged(); hint3(`Plancher des combles à ${v >= 0 ? '+' : ''}${v.toFixed(2)} m : au-dessus hors enveloppe. Glissez le plancher pour l'ajuster (Maj : pas de 10 cm).`);
+}
+function cutAt(hit, p, ev){
   const res = S.res, o = T3.o, E = hit.point.x + o[0], N = o[1] - hit.point.z, Z = hit.point.y + o[2];
-  if(p.kind === 'toit'){ roofCutAt(p, E, N, Z); return; }
+  if(p.kind === 'toit'){ if(T3.cutMode === 'v') rlineClick(ev, hit); else plafAt(roofSnap(ev, hit).Z); return; }
   if(T3.cutMode === 'h'){
-    if(p.kind !== 'mur'){ hint3('Coupe horizontale : cliquez sur un mur (pas la toiture).'); return; }
-    if(p.edge >= 0 && Z > C.gableBase(res.edges[p.edge]) - 0.05){ hint3('Le pignon reste d\'un seul morceau : cliquez sous la base du pignon.'); return; }
+    if(p.kind !== 'mur'){ hint3('Coupe horizontale : cliquez sur un mur ou sur le toit.'); return; }
+    if(p.edge >= 0 && Z > C.gableBase(res.edges[p.edge]) - 0.05){ plafAt(Z); return; }
     const zr = res.zRefB != null ? res.zRefB : res.tRef, cs = S.extra.cuts || [];
     const zs = prompt(`Cote de la coupe en m, par rapport au ${zeroTxt()} (toutes les façades) — valeur cliquée, à corriger si besoin :`, (Math.round((Z - zr) * 100) / 100).toFixed(2)); if(zs == null) return;
     const zRel = Math.round(parseFloat(String(zs).replace(',', '.')) * 100) / 100; if(!isFinite(zRel)){ hint3('Cote non valable.'); return; }
@@ -5339,9 +5398,12 @@ function drawCuts(g, DC, P, res){
   C.roofLinks(res, S.extra).forEach((l) => { const L = Math.hypot(l.B[0] - l.A[0], l.B[1] - l.A[1]), pis = res.pans.map((p, i) => i).filter((i) => C.segHitsPan(res.pans[i], l.A, l.B));
     const grp = new THREE.Group(); grp.renderOrder = 5; g.add(grp);
     roofLineSegs(pis, l.A[0], l.A[1], l.B[0] - l.A[0], l.B[1] - l.A[1], [0, L]).forEach(([a, b]) => { const A = v3(a), B = v3(b); line(grp, A, B); T3.cutSegs.push({ t: 'rl', vis: l.vis, A, B, obj: grp }); }); });
+  (S.extra.rlines || []).forEach((l0, li) => { if(!l0 || !l0.A || !l0.B) return; const l = C.rlExt(l0), L = Math.hypot(l.B[0] - l.A[0], l.B[1] - l.A[1]), pis = res.pans.map((p, i) => i).filter((i) => C.segHitsPan(res.pans[i], l.A, l.B));
+    const grp = new THREE.Group(); grp.renderOrder = 5; g.add(grp);
+    roofLineSegs(pis, l.A[0], l.A[1], l.B[0] - l.A[0], l.B[1] - l.A[1], [0, L]).forEach(([a, b]) => { const A = v3(a), B = v3(b); line(grp, A, B); T3.cutSegs.push({ t: 'L', li, A, B, obj: grp }); }); });
   // segment sélectionné : tube bleu (Suppr : ce segment ; Maj + Suppr : toute la ligne)
   const cs = T3.cutSel; if(cs){ const tm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#1c7ed6'), depthTest: false, transparent: true, opacity: 0.9 });
-    T3.cutSegs.filter((sg) => sg.t === cs.t && (cs.t === 'r' ? sg.ri === cs.i : cs.t === 'rl' ? sg.vis.includes(cs.i) : cs.t === 'h' ? sg.ci === cs.i && sg.i === cs.edge && sg.j === cs.j : sg.vi === cs.i && sg.k === cs.k)).forEach((sg) => {
+    T3.cutSegs.filter((sg) => sg.t === cs.t && (cs.t === 'L' ? sg.li === cs.i : cs.t === 'r' ? sg.ri === cs.i : cs.t === 'rl' ? sg.vis.includes(cs.i) : cs.t === 'h' ? sg.ci === cs.i && sg.i === cs.edge && sg.j === cs.j : sg.vi === cs.i && sg.k === cs.k)).forEach((sg) => {
       const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(sg.A, sg.B), 2, 0.07, 6, false), tm); m.renderOrder = 6; sg.obj.add(m); }); }
 }
 // glisser une coupe (tous les modes) : la ligne rouge la plus proche du pointeur, à moins de 8 px
@@ -5371,6 +5433,17 @@ function plafHit(ev){
   if(pc && pc.kind === 'mur'){ const tol = Math.max(0.15, 0.012 * h.distance), alt = h.point.y + T3.o[2]; if(Math.abs(alt - S.res.plafHc) <= tol) return h; }
   return null; }
 const plafZr = () => (S.res.zRefB != null ? S.res.zRefB : S.res.tRef);
+// niveaux d'accroche (absolus) : ±0.00, égouts et faîtes des pans, coupes horizontales, faux-plafond, haut / bas des fenêtres
+function snapLevels(skipCut){ const zr = plafZr(), L = [zr];
+  S.res.pans.forEach((p) => { if(isFinite(p.zmin)) L.push(p.zmin); if(isFinite(p.zmax)) L.push(p.zmax); });
+  (S.extra.cuts || []).forEach((c, i) => { if(i !== skipCut && isFinite(c.z)) L.push(zr + c.z); });
+  if(S.res.plafHc != null) L.push(S.res.plafHc);
+  (S.extra.fenetres || []).forEach((f) => { let z0 = null; try { z0 = f.posw ? f.posw.Z : f.pos && f.facade ? zAbs(f.facade, f.pos) : null; } catch(e){ z0 = null; } if(isFinite(z0)){ L.push(z0); if(f.h) L.push(z0 + f.h); } });
+  return L; }
+// tolérance d'accroche : 12 px à l'écran autour du point (m)
+function snapTolM(pt){ const r = T3.r.domElement.getBoundingClientRect(), a = pt.clone().project(T3.cam), b = pt.clone().add(new THREE.Vector3(0, 1, 0)).project(T3.cam);
+  const ppm = Math.hypot((b.x - a.x) / 2 * r.width, (b.y - a.y) / 2 * r.height) || 1; return 12 / ppm; }
+function snapZ(z, pt, skipCut){ let best = null, bd = snapTolM(pt); snapLevels(skipCut).forEach((l) => { const d = Math.abs(l - z); if(d < bd){ bd = d; best = l; } }); return best; }
 function plafDragStart(ev){
   if(ev.button !== 0) return false; const h = plafHit(ev); if(!h) return false;
   const dir = new THREE.Vector3(); T3.cam.getWorldDirection(dir); dir.y = 0; if(dir.lengthSq() < 1e-6) dir.set(0, 0, 1); dir.normalize();
@@ -5386,11 +5459,12 @@ function plafDragMove(ev){
   if(!d){ if(T3 && !ev.buttons && !T3.drag && !T3.wdrag && plafHit(ev)){ T3.r.domElement.style.cursor = 'ns-resize'; const zr = plafZr(), v = S.res.plafHc - zr;
       hint3(`Faux-plafond : ${v >= 0 ? '+' : ''}${v.toFixed(2)} m / ±0.00 — glisser vers le haut ou le bas pour le déplacer, sur le plafond ou sur sa ligne aux pignons (Maj : pas de 10 cm)`); T3.tipHover = true; return true; } return false; }
   const q = new THREE.Vector3(); if(!ray3(ev).ray.intersectPlane(d.plane, q)) return true;
-  const zr = plafZr(), st = ev.shiftKey ? 0.1 : 0.01; let v = Math.round((d.z0 + (q.y - d.p0.y) - zr) / st) * st;
+  const zr = plafZr(), st = ev.shiftKey ? 0.1 : 0.01, zRaw = d.z0 + (q.y - d.p0.y), sn = ev.shiftKey ? null : snapZ(zRaw, q, -1);
+  let v = sn != null && Math.abs(sn - (S.res.plafHc != null ? S.res.plafHc : Infinity)) > 1e-6 ? Math.round((sn - zr) * 100) / 100 : Math.round((zRaw - zr) / st) * st;
   const zs = S.res.pans.filter((p) => p.az != null && p.tilt > 3); const lo = Math.min(...zs.map((p) => p.zmin)) - zr - 3, hi = Math.max(...zs.map((p) => p.zmax)) - zr;
   v = Math.max(lo, Math.min(hi - 0.05, v)); d.z = zr + v; d.moved = d.moved || Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) > 3;
   d.objs.forEach((o) => { o.position.y = d.z - d.z0; }); T3.render();
-  hint3(`Faux-plafond : ${v >= 0 ? '+' : ''}${v.toFixed(2)} m / ±0.00 — relâchez pour recalculer`); return true; }
+  hint3(`Plancher des combles : ${v >= 0 ? '+' : ''}${v.toFixed(2)} m / ±0.00${sn != null ? ' (accroché)' : ''} — relâchez pour recalculer`); return true; }
 function plafDragEnd(ev){
   const d = T3 && T3.pdrag; if(!d) return false; T3.pdrag = null; T3.ctl.enabled = true; if(d.line){ T3.group.remove(d.line); d.line.geometry.dispose(); d.objs = d.objs.filter((o) => o !== d.line); }
   if(!d.moved || Math.abs(d.z - d.z0) < 0.005){ d.objs.forEach((o) => { o.position.y = 0; }); pick3D(ev); return true; }
@@ -5398,7 +5472,7 @@ function plafDragEnd(ev){
   T3.sel = []; complementsChanged(); hint3(`Faux-plafond à ${S.extra.plafZ >= 0 ? '+' : ''}${S.extra.plafZ.toFixed(2)} m / ±0.00 (Ctrl+Z pour annuler).`); return true; }
 function dragStart(ev){
   if(ev.button !== 0) return false; const sg = segNear(ev); if(!sg) return false;
-  if(sg.t === 'rl'){ T3.drag = { t: 'rl', sg }; T3.ctl.enabled = false; return true; }
+  if(sg.t === 'rl' || sg.t === 'L'){ T3.drag = { t: sg.t, sg }; T3.ctl.enabled = false; return true; }
   if(sg.t === 'r'){ const c = S.extra.rcuts[sg.ri], F = roofFrame(sg.pi, c.dx, c.dy), mid = sg.A.clone().lerp(sg.B, 0.5);
     T3.drag = { t: 'r', sg, c, F, k: rKind(F.pan, c.dx, c.dy), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -mid.y), q0: null, dd: 0, moved: false, obj: sg.obj }; T3.ctl.enabled = false; return true; }
   const e = sg.e, n = new THREE.Vector3(e.n[0], 0, -e.n[1]), plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, sg.A);
@@ -5413,21 +5487,24 @@ function dragMove(ev){
   if(!d){ if(T3 && !ev.buttons){ const sg = segNear(ev); T3.r.domElement.style.cursor = sg ? (sg.t === 'h' ? 'ns-resize' : sg.t === 'r' ? 'move' : sg.t === 'rl' ? 'pointer' : 'ew-resize') : T3.cutMode ? 'crosshair' : T3.winMode ? 'copy' : '';
       if(!sg && T3.cutMode && cutGhost(ev)) return; ghostOff();
       if(sg && sg.t === 'r'){ const c = S.extra.rcuts[sg.ri]; hint3(`Coupe de toiture : ${roofTip(sg.pi, c, c.E, c.N, c.Z)} — glisser pour déplacer, double-clic pour la mesure`); T3.tipHover = true; }
+      else if(sg && sg.t === 'L'){ hint3('Division du toit — clic puis Suppr pour l\'enlever'); T3.tipHover = true; }
       else if(sg && sg.t === 'rl'){ hint3('Prolongement en toiture d\'une coupe verticale — clic puis Suppr pour le détacher'); T3.tipHover = true; }
       else if(sg){ const c = sg.t === 'h' ? S.extra.cuts[sg.ci] : null; hint3(c ? `Coupe « ${c.name || 'niveau ' + (sg.ci + 2)} » : ${c.z >= 0 ? '+' : ''}${c.z.toFixed(2)} m / ${zeroTxt()} — glisser pour déplacer, double-clic pour saisir la cote`
         : `Coupe verticale ${sg.f.e.orientation} : ${sg.f.sLeft.toFixed(2)} m depuis l'angle gauche — glisser pour déplacer, double-clic pour saisir`); T3.tipHover = true; }
       else if(T3.tipHover){ T3.tipHover = false; const m = T3.cutMode; T3.cutMode = null; setCutMode(m); } } return; }
-  if(d.t === 'rl') return;
+  if(d.t === 'rl' || d.t === 'L') return;
   if(d.t === 'r'){ const q = new THREE.Vector3(); if(!ray3(ev).ray.intersectPlane(d.plane, q)) return; const E = q.x + T3.o[0], N = T3.o[1] - q.z;
     if(!d.q0){ d.q0 = [E, N]; return; } const dd = (E - d.q0[0]) * d.F.m[0] + (N - d.q0[1]) * d.F.m[1]; d.dd = dd; d.moved = Math.abs(dd) > 0.02;
     const pan = d.F.pan, a = pan.az != null ? pan.az * Math.PI / 180 : 0, ds = pan.az != null && pan.tilt > 3 ? (d.F.m[0] * Math.sin(a) + d.F.m[1] * Math.cos(a)) * dd : 0, dz = -Math.tan((pan.tilt || 0) * Math.PI / 180) * ds;
     d.obj.position.set(d.F.m[0] * dd, dz, -d.F.m[1] * dd); d.nE = d.c.E + d.F.m[0] * dd; d.nN = d.c.N + d.F.m[1] * dd; d.nZ = d.c.Z + dz;
     hint3(`Coupe de toiture : ${roofTip(d.sg.pi, d.c, d.nE, d.nN, d.nZ)} — relâchez pour appliquer`); T3.render(); return; }
   const q = new THREE.Vector3(); if(!ray3(ev).ray.intersectPlane(d.plane, q)) return;
-  if(d.t === 'h'){ d.z = Math.max(d.lo, Math.min(d.hi, Math.round((q.y + T3.o[2] - d.zr) * 100) / 100)); d.obj.position.y = d.z - d.z0;
-    hint3(`Coupe « ${S.extra.cuts[d.ci].name || 'niveau ' + (d.ci + 2)} » : cote ${d.z >= 0 ? '+' : ''}${d.z.toFixed(2)} m — relâchez pour appliquer`); }
+  if(d.t === 'h'){ const zA = q.y + T3.o[2], sn = ev.shiftKey ? null : snapZ(zA, q, d.ci), st = ev.shiftKey ? 0.1 : 0.01;
+    d.z = Math.max(d.lo, Math.min(d.hi, sn != null ? Math.round((sn - d.zr) * 100) / 100 : Math.round((zA - d.zr) / st) * st)); d.obj.position.y = d.z - d.z0; d.snapped = sn != null;
+    hint3(`Coupe « ${S.extra.cuts[d.ci].name || 'niveau ' + (d.ci + 2)} » : cote ${d.z >= 0 ? '+' : ''}${d.z.toFixed(2)} m${d.snapped ? ' (accroché)' : ''} — relâchez pour appliquer · Maj : pas de 10 cm`); }
   else { const e = d.f.e, E = q.x + T3.o[0], N = T3.o[1] - q.z; let s = (E - e.p1[0]) * e.u[0] + (N - e.p1[1]) * e.u[1];
-    const sn = snapTo(s, d.jambs, 0.2); s = Math.max(d.lo, Math.min(d.hi, sn != null ? sn : Math.round(s * 100) / 100)); d.s = s;
+    const tolS = snapTolM(q), al = S.res.edges.map((x) => (x.p1[0] - e.p1[0]) * e.u[0] + (x.p1[1] - e.p1[1]) * e.u[1]).filter((v) => v > 0.05 && v < e.L - 0.05);
+    const sn = snapTo(s, [...d.jambs, ...al], Math.max(0.05, Math.min(0.4, tolS))); s = Math.max(d.lo, Math.min(d.hi, sn != null ? sn : ev.shiftKey ? Math.round(s * 10) / 10 : Math.round(s * 100) / 100)); d.s = s;
     const ds = s - d.s0; d.obj.position.set(e.u[0] * ds, 0, -e.u[1] * ds);
     hint3(`Coupe verticale ${e.orientation} : ${(d.f.incR ? s : e.L - s).toFixed(2)} m depuis l'angle gauche${sn != null ? ' (tableau de fenêtre)' : ''} — relâchez pour appliquer`); }
   T3.render();
@@ -5436,6 +5513,13 @@ function dragMove(ev){
 function ghostOff(){ if(T3 && T3.ghost){ T3.sc.remove(T3.ghost); T3.ghost.geometry.dispose(); T3.ghost = null; T3.render(); } }
 function cutGhost(ev){
   const hit = ray3(ev).intersectObjects(T3.pick || [], false)[0], p = hit && T3.dc && T3.dc.byKey.get(hit.object.userData.key);
+  if(p && p.kind === 'toit' && T3.cutMode === 'v'){ const q = roofSnap(ev, hit), A = T3.rlA; ghostOff();
+    const pts = []; if(A){ const L = Math.hypot(q.E - A.E, q.N - A.N); if(L > 0.05){ const X = C.rlExt({ A: [A.E, A.N], B: [q.E, q.N] }), LX = Math.hypot(X.B[0] - X.A[0], X.B[1] - X.A[1]), pis = S.res.pans.map((pp, i) => i).filter((i) => C.segHitsPan(S.res.pans[i], X.A, X.B));
+      roofLineSegs(pis, X.A[0], X.A[1], X.B[0] - X.A[0], X.B[1] - X.A[1], [0, LX]).forEach(([a, b]) => pts.push(v3(a), v3(b))); } }
+    const mk = new THREE.Vector3(q.E - T3.o[0], q.Z - T3.o[2], -(q.N - T3.o[1])), d = 0.15; pts.push(mk.clone().add(new THREE.Vector3(-d, 0, 0)), mk.clone().add(new THREE.Vector3(d, 0, 0)), mk.clone().add(new THREE.Vector3(0, 0, -d)), mk.clone().add(new THREE.Vector3(0, 0, d)));
+    T3.ghost = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x1c7ed6, dashSize: 0.25, gapSize: 0.1, depthTest: false, transparent: true })); T3.ghost.computeLineDistances(); T3.ghost.renderOrder = 7; T3.sc.add(T3.ghost); T3.render();
+    hint3(A ? `Division du toit : ${fmt(Math.hypot(q.E - A.E, q.N - A.N))} m en plan${q.kind ? ' · ' + q.kind : ''} — clic : 2e point` : `Division du toit : 1er point${q.kind ? ' (' + q.kind + ')' : ''}`); T3.tipHover = true; return true; }
+  if(p && p.kind === 'toit' && T3.cutMode === 'h'){ ghostOff(); const q = roofSnap(ev, hit); hint3(`Plancher des combles ici : cote ${(q.Z - plafZr() >= 0 ? '+' : '')}${(q.Z - plafZr()).toFixed(2)} m${q.kind ? ' (' + q.kind + ')' : ''} — clic pour poser (cote modifiable)`); T3.tipHover = true; return true; }
   if(p && p.kind === 'toit'){ const res = S.res, o = T3.o, E = hit.point.x + o[0], N = o[1] - hit.point.z, Z = hit.point.y + o[2], pi = p.pan, pan = res.pans[pi], flat = pan.az == null || pan.tilt <= 3; let dx, dy;
     if(!flat){ const a = pan.az * Math.PI / 180, sx = Math.sin(a), sy = Math.cos(a); [dx, dy] = T3.cutMode === 'h' ? [sy, -sx] : [sx, sy]; }
     else { let best = null, bd = Infinity; res.edges.forEach((e) => { const d = Math.abs((E - e.p1[0]) * e.n[0] + (N - e.p1[1]) * e.n[1]); if(d < bd){ bd = d; best = e; } }); if(!best){ ghostOff(); return false; } [dx, dy] = T3.cutMode === 'h' ? best.u : [best.n[0], best.n[1]]; }
@@ -5445,7 +5529,7 @@ function cutGhost(ev){
   if(!p || p.kind !== 'mur'){ ghostOff(); return false; }
   const res = S.res, o = T3.o, E = hit.point.x + o[0], N = o[1] - hit.point.z, Z = hit.point.y + o[2], zr = res.zRefB != null ? res.zRefB : res.tRef;
   if(T3.cutMode === 'h'){ ghostOff(); const z = Z - zr, gb = p.edge >= 0 ? C.gableBase(res.edges[p.edge]) : Infinity;
-    hint3(Z > gb - 0.05 ? 'Pignon : pas de coupe horizontale ici.' : `Coupe ici : cote ${z >= 0 ? '+' : ''}${z.toFixed(2)} m / ${zeroTxt()} — clic pour poser (cote modifiable)`); T3.tipHover = true; return true; }
+    hint3(Z > gb - 0.05 ? `Plancher des combles ici : cote ${z >= 0 ? '+' : ''}${z.toFixed(2)} m — clic pour poser` : `Coupe ici : cote ${z >= 0 ? '+' : ''}${z.toFixed(2)} m / ${zeroTxt()} — clic pour poser (cote modifiable)`); T3.tipHover = true; return true; }
   if(!(p.edge >= 0)){ ghostOff(); return false; }
   const e = res.edges[p.edge]; let sv = (E - e.p1[0]) * e.u[0] + (N - e.p1[1]) * e.u[1]; const sn = snapTo(sv, jambsOf(e), 0.3); if(sn != null) sv = sn;
   const incR = e.u[0] * -e.n[1] + e.u[1] * e.n[0] > 0, sL = incR ? sv : e.L - sv;
@@ -5457,6 +5541,7 @@ function cutGhost(ev){
   T3.tipHover = true; return true;
 }
 function dragEnd(){ const d = T3 && T3.drag; if(!d) return false; T3.drag = null; T3.ctl.enabled = true; T3.r.domElement.style.cursor = T3.cutMode ? 'crosshair' : '';
+  if(d.t === 'L'){ T3.cutSel = { t: 'L', i: d.sg.li }; T3.sel = []; T3.wsel = null; build3D(); hint3('Division du toit sélectionnée — Suppr : enlever · Échap : désélectionner'); return true; }
   if(d.t === 'rl'){ T3.cutSel = { t: 'rl', i: d.sg.vis[0], vis: d.sg.vis }; T3.sel = []; T3.wsel = null; build3D(); hint3('Prolongement en toiture d\'une coupe verticale — Suppr : détacher de la toiture · Échap : désélectionner'); return true; }
   if(d.t === 'r'){ if(d.moved){ const z = faceZ(d.sg.pi, d.nE, d.nN); Object.assign(d.c, { E: +d.nE.toFixed(3), N: +d.nN.toFixed(3), Z: +(z != null ? z : d.nZ).toFixed(3) }); T3.sel = []; complementsChanged(); hint3(''); return true; }
     T3.cutSel = { t: 'r', i: d.sg.ri }; T3.sel = []; T3.wsel = null; build3D(); hint3(`Coupe de toiture (${roofTip(d.sg.pi, d.c, d.c.E, d.c.N, d.c.Z)}) — glisser : déplacer · double-clic : mesure · Suppr : supprimer`); return true; }
@@ -5856,7 +5941,7 @@ function pick3D(ev){
   const rc = new THREE.Raycaster(); rc.setFromCamera(v, T3.cam);
   const hit = rc.intersectObjects(T3.pick, false)[0], k = hit && hit.object.userData.key;
   if(T3.measMode){ measClick(ev, rc); return; }
-  if(T3.cutMode){ const p = k && T3.dc && T3.dc.byKey.get(k); if(p) cutAt(hit, p); return; }
+  if(T3.cutMode){ const p = k && T3.dc && T3.dc.byKey.get(k); if(p) cutAt(hit, p, ev); return; }
   const wh = T3.winPick && rc.intersectObjects(T3.winPick, false)[0];
   if(wh && (!hit || wh.distance <= hit.distance + 0.1) && !T3.winMode){ const key = 'W|' + wh.object.userData.win, cur = T3.sel || [];   // comme les murs : clic = une, Ctrl/⌘ = ajouter / retirer
     T3.sel = ev.ctrlKey || ev.metaKey || ev.shiftKey ? (cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key]) : [key]; T3.wsel = null; T3.wsels = null; T3.cutSel = null; build3D(); return; }
@@ -6037,6 +6122,7 @@ function wDelete(){ if(!T3 || !T3.wsel) return; const u = T3.wsel; S.extra.fenet
 document.addEventListener('keydown', (e) => { if(!T3 || $('t-3d').hidden) return; const t = e.target; if(t && /INPUT|SELECT|TEXTAREA/.test(t.tagName)) return;
   if(e.key === 'Delete' || e.key === 'Backspace'){
     if(T3.cutSel && T3.cutSel.t === 'rl'){ e.preventDefault(); const vis = T3.cutSel.vis || [T3.cutSel.i]; T3.cutSel = null; vis.forEach((vi) => { const c = S.extra.vcuts[vi]; if(c) delete c.roof; }); T3.sel = []; complementsChanged(); hint3('Toiture détachée de la coupe verticale (Ctrl+Z pour annuler).'); return; }
+    if(T3.cutSel && T3.cutSel.t === 'L'){ e.preventDefault(); const i = T3.cutSel.i; T3.cutSel = null; (S.extra.rlines || []).splice(i, 1); S.extra.plafOffK = []; T3.sel = []; complementsChanged(); hint3('Division du toit enlevée.'); return; }
     if(T3.cutSel && T3.cutSel.t === 'r'){ e.preventDefault(); const i = T3.cutSel.i; T3.cutSel = null; (S.extra.rcuts || []).splice(i, 1); T3.sel = []; complementsChanged(); hint3('Coupe de toiture supprimée (Ctrl+Z pour annuler).'); return; }
     if(T3.cutSel){ e.preventDefault(); const c = T3.cutSel; T3.cutSel = null;
       const segs = T3.cutSegs.filter((x) => x.t === c.t && (c.t === 'h' ? x.ci === c.i : x.vi === c.i)), sg = segs.find((x) => c.t === 'h' ? x.i === c.edge && x.j === c.j : x.k === c.k);
@@ -6048,6 +6134,7 @@ document.addEventListener('keydown', (e) => { if(!T3 || $('t-3d').hidden) return
     if(T3.wsel){ e.preventDefault(); wDelete(); return; }
     const ps = selInfo(); if(ps.length){ e.preventDefault(); setType(ps, C.OUT); T3.sel = []; hint3(`${ps.length} morceau(x) mis hors enveloppe (Ctrl+Z pour annuler).`); return; } }
   if((e.key === 't' || e.key === 'T') && !e.ctrlKey && !e.metaKey && T3.cutSel && T3.cutSel.t === 'v'){ e.preventDefault(); const vi = T3.cutSel.i; T3.cutSel = null; vRoofToggle(vi); return; }
+  if(e.key === 'Escape' && T3.rlA){ T3.rlA = null; ghostOff(); hint3('Division du toit annulée.'); return; }
   if(e.key === 'Escape'){ if(T3.cutSel || T3.wsel){ T3.cutSel = null; T3.wsel = null; hint3(''); renderWinPanel(); build3D(); } else if(T3.winMode) setWinMode(false); } });
 // position façade (fraction s du repère d'élévation, bas calé sous le faîte) d'un point 3D ; accroche aux autres fenêtres
 function wPosAt(fac, E, N, zb, w, exceptUid){
