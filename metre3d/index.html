@@ -2139,6 +2139,40 @@ body.noscroll{overflow:hidden}
       P.push({ key, kind: 'sol', orientation: 'Horiz', area: o.area, z: o.z, poly2d: o.poly, def, type: adj[key] || def, zone: nm(key), custom: !!nm(key),
         label: `Plancher sur l'extérieur (porte-à-faux, passage couvert, loggia), ${fmt(o.z - (res.tRef != null ? res.tRef : 0))} m sur le terrain moyen` });
     });
+    // toit divisé (2 clics) dont une partie est mise « hors enveloppe » à la main : combles froids de ce côté seulement → l'enveloppe se ferme
+    // par un plancher des combles sous cette partie, le mur pignon intérieur sur la ligne de division et les pignons de façade au-dessus
+    if (!combNC && !combP && zEave != null && ((extra && extra.rlines) || []).length) {
+      const RP = P.filter((q) => q.kind === 'toit' && /^T\|\d+\|r/.test(q.key) && !/\|h$/.test(q.key) && q.rpolys);
+      const z0c = combP ? Hc : zEave;
+      const roofOut = (x, y) => { let best = null, bz = -Infinity; P.forEach((q) => { if (q.kind !== 'toit' || !q.rpolys && q.pan == null) return;
+          const pls = q.rpolys || ((res.pans[q.pan] || {}).faces || []).map((f) => { const pl = planeZ(f); return pl ? { mp: [[[...f.map((v) => [v[0], v[1]]), [f[0][0], f[0][1]]]]], n: pl.n, p0: pl.p0 } : null; }).filter(Boolean);
+          pls.forEach((pl) => { if (!pl.mp.some((pg) => pointInRing(x, y, pg[0]))) return; const z = pl.p0[2] - (pl.n[0] * (x - pl.p0[0]) + pl.n[1] * (y - pl.p0[1])) / pl.n[2]; if (z > bz) { bz = z; best = q; } }); });
+        return best ? { out: best.type === OUT, z: bz } : null; };
+      const cold = RP.filter((q) => q.type === OUT);
+      if (cold.length && RP.some((q) => q.type !== OUT)) {
+        // 1. plancher des combles sous les parties froides
+        let U = []; try { U = PC.union(...cold.flatMap((q) => q.rpolys.map((pl) => pl.mp))); const fpR = res.edges.map((e) => e.p1); U = PC.intersection(U, [[[...fpR, fpR[0]]]]); } catch (err) { U = []; }
+        U.map((pg) => ({ pg, A: mpArea([pg]) })).filter((x) => x.A > 0.5).forEach((x, k) => { const key = `P|c${k}`, def = 'Plafond/grenier contre non-chauffé', name = nm(key);
+          P.push({ key, kind: 'plafond', orientation: 'Horiz', area: x.A, z: z0c, poly2d: x.pg.map((r) => r.slice(0, -1)), def, type: adj[key] || def, zone: name, custom: !!name, label: 'Plancher des combles sous la partie de toit hors enveloppe' }); });
+        // 2. mur pignon intérieur sur chaque ligne de division, entre partie chaude et partie froide
+        if (!combP) (extra.rlines || []).forEach((l0, k) => { if (!l0 || !l0.A || !l0.B) return; const l = rlExt(l0), dx = l.B[0] - l.A[0], dy = l.B[1] - l.A[1], Ln = Math.hypot(dx, dy);
+          const u = [dx / Ln, dy / Ln], nv = [-u[1], u[0]], N = Math.ceil(Ln / 0.2), cols = [];
+          for (let j = 0; j <= N; j++) { const t = Ln * j / N, x = l.A[0] + u[0] * t, y = l.A[1] + u[1] * t, a = roofOut(x + nv[0] * 0.3, y + nv[1] * 0.3), b = roofOut(x - nv[0] * 0.3, y - nv[1] * 0.3);
+            const zr = Math.max(a ? a.z : -Infinity, b ? b.z : -Infinity); cols.push({ t, z: zr, on: !!(a && b) && a.out !== b.out && zr > z0c + 0.02 && pointInRing(x, y, res.edges.map((e) => e.p1)), sg: a && a.out ? 1 : -1 }); }
+          let run = []; const flush = () => { if (run.length >= 2) { const ring = [[run[0].t, z0c], [run[run.length - 1].t, z0c], ...run.slice().reverse().map((c) => [c.t, c.z]), [run[0].t, z0c]], A = mpArea([[ring]]);
+              if (A > 0.2) { const key = `M|g${k}|${Math.round(run[0].t * 10)}`, def = 'Contre non chauffé (non iso. e/o non étanch. à l\'air)', sg = run[0].sg, o2 = sector(azimuth(nv[0] * sg, nv[1] * sg)), name = nm(key);
+                P.push({ key, kind: 'mur', edge: -1, band: 'toiture', ter: 'hs', orientation: o2, plane: { poly: [[ring]], o: [l.A[0], l.A[1]], t: u }, area: A, def, type: adj[key] || def, zone: name, custom: !!name, label: 'Mur pignon intérieur contre les combles froids' }); } } run = []; };
+          cols.forEach((c) => { if (c.on) run.push(c); else flush(); }); flush(); });
+        // 3. pignons de façade sous une partie de toit froide : hors enveloppe au-dessus du plancher des combles
+        P.filter((q) => q.kind === 'mur' && q.edge >= 0 && q.band === 'pignon' && q.poly && q.type !== OUT).forEach((q) => { const e = res.edges[q.edge]; let s0 = Infinity, s1 = -Infinity; q.poly.forEach((pg) => pg[0].forEach(([sv]) => { s0 = Math.min(s0, sv); s1 = Math.max(s1, sv); }));
+          const iv = [], N = Math.max(2, Math.ceil((s1 - s0) / 0.25));
+          for (let k = 0; k < N; k++) { const sa = s0 + (s1 - s0) * k / N, sb = s0 + (s1 - s0) * (k + 1) / N, sm = (sa + sb) / 2, r = roofOut(e.p1[0] + e.u[0] * sm - e.n[0] * 0.3, e.p1[1] + e.u[1] * sm - e.n[1] * 0.3);
+            if (r && r.out) { if (iv.length && Math.abs(iv[iv.length - 1][1] - sa) < 1e-6) iv[iv.length - 1][1] = sb; else iv.push([sa, sb]); } }
+          if (!iv.length) return; let c = []; try { c = PC.intersection(q.poly, PC.union(...iv.map(([a, b]) => [[[a - 0.01, z0c], [b + 0.01, z0c], [b + 0.01, big], [a - 0.01, big], [a - 0.01, z0c]]]))); } catch (err) { c = []; }
+          const Ac = mpArea(c); if (Ac < 0.3) return; const kc = q.key + '|c'; let w = []; try { w = PC.difference(q.poly, c); } catch (err) { w = q.poly; }
+          P.push(Object.assign({}, q, { key: kc, poly: c, area: Ac, def: OUT, type: adj[kc] || OUT, zone: nm(kc), custom: !!nm(kc), label: q.label + ' — sous la partie de toit hors enveloppe' }));
+          q.poly = w; q.area = mpArea(w); });
+        for (let k = P.length - 1; k >= 0; k--) if (P[k].kind === 'mur' && P[k].poly && P[k].area < 0.05) P.splice(k, 1); } }
     // murs du bas mis « hors enveloppe » à la main (coupe horizontale, zone) : chaque partie de sol monte au bas des murs chauffés qui la bordent
     // (plancher du rez sur garage / sous-sol / zone non chauffée) et passe en « contre non-chauffé »
     if (zCut == null && !((res.extru && res.extru.ssParts) || []).length) {
