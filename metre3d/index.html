@@ -335,7 +335,7 @@ body.noscroll{overflow:hidden}
         <button type="button" class="ghost sm" id="d3-pdf" title="PDF : une page par façade (élévation colorée à l'échelle + légende) et la vue 3D">⎙ Façades PDF</button>
         <button type="button" class="ghost sm" id="d3-max" title="Agrandir la vue 3D à toute la fenêtre (Échap pour revenir)">⛶ Plein écran</button>
         <button type="button" class="ghost sm" id="d3-dae" title="Fichier COLLADA (.dae) : Fichier › Importer dans SketchUp">Export SketchUp (.dae)</button>
-        <span class="note" id="d3-hint">Clic sur une paroi : un seul morceau · Ctrl (⌘) + clic : ajouter / retirer un morceau · Maj + clic : tout l'élément CECB · Suppr : supprimer la coupe ou la fenêtre sélectionnée, ou mettre la paroi hors enveloppe · glisser : tourner · clic droit : déplacer</span>
+        <span class="note" id="d3-hint">Clic sur une paroi : un seul morceau · Ctrl (⌘) + clic : ajouter / retirer un morceau · Maj + clic : tout l'élément CECB · les éléments hors enveloppe sont transparents, le clic passe à travers (Alt + clic : les sélectionner) · Suppr : supprimer la coupe ou la fenêtre sélectionnée, ou mettre la paroi hors enveloppe · glisser : tourner · clic droit : déplacer</span>
       </div>
       <div class="v3dwrap"><div class="v3d" id="v3d"><div class="empty" id="v3d-empty" style="padding-top:120px">La vue 3D apparaît après l'analyse d'un bâtiment.</div>
         <div class="d3edit" id="d3-edit" aria-live="polite"></div><div class="d3tip" id="d3-tip" aria-live="polite"></div></div>
@@ -5038,8 +5038,8 @@ function drawDecomp(g, DC, P, b, res, ink){
     const on = G.keys.some((k) => sel.has(k)), geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(G.tris.flat(), 3)); geo.computeVertexNormals();
     const c = new THREE.Color(G.col); if(on) c.lerp(acc, 0.45);
-    const ghost = G.type === C.OUT && !on && coldOn && G.keys.every((k) => /^T\|/.test(k));   // toit au-dessus du faux-plafond : transparent (on voit le plafond)
-    const mm = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: c, emissive: c.clone().multiplyScalar(G.type === C.OUT ? 0.12 : 0.55), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, transparent: ghost, opacity: ghost ? 0.28 : 1, depthWrite: !ghost }));
+    const ghost = G.type === C.OUT && !on;   // hors enveloppe : transparent, on voit et on sélectionne ce qui est derrière
+    const mm = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: c, emissive: c.clone().multiplyScalar(G.type === C.OUT ? 0.12 : 0.55), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, transparent: ghost, opacity: ghost ? 0.22 : 1, depthWrite: !ghost }));
     mm.userData.el = 1; mm.userData.col = G.col; mm.userData.keys = G.keys; g.add(mm);
     // arêtes : seulement les vrais angles (> 20°) et le contour, pas les jonctions entre morceaux coplanaires
     const mg = THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeVertices ? THREE.BufferGeometryUtils.mergeVertices(geo, 1e-3) : geo;
@@ -5448,7 +5448,7 @@ function segNear(ev){
   const r = T3.r.domElement.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
   const sc = (v) => { const q = v.clone().project(T3.cam); return [(q.x + 1) / 2 * r.width, (-q.y + 1) / 2 * r.height, q.z]; };
   // segments masqués par une façade plus proche : ignorés
-  const hit = ray3(ev).intersectObjects(T3.pick || [], false)[0];
+  const hit = ray3(ev).intersectObjects(T3.pick || [], false).find((h) => { const p = T3.dc && T3.dc.byKey.get(h.object.userData.key); return !(p && p.type === C.OUT); });   // à travers les éléments hors enveloppe
   let best = null, bd = 8;
   T3.cutSegs.forEach((sg) => { const a = sc(sg.A), b = sc(sg.B); if(a[2] > 1 || b[2] > 1) return;
     const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
@@ -5973,9 +5973,12 @@ function pick3D(ev){
   if(!T3 || !T3.pick || !T3.pick.length || T3.view === 'ori') return;
   const r = T3.r.domElement.getBoundingClientRect(), v = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
   const rc = new THREE.Raycaster(); rc.setFromCamera(v, T3.cam);
-  const hit = rc.intersectObjects(T3.pick, false)[0], k = hit && hit.object.userData.key;
+  const hits = rc.intersectObjects(T3.pick, false), hit0 = hits[0];
   if(T3.measMode){ measClick(ev, rc); return; }
-  if(T3.cutMode){ const p = k && T3.dc && T3.dc.byKey.get(k); if(p) cutAt(hit, p, ev); return; }
+  if(T3.cutMode){ const k0 = hit0 && hit0.object.userData.key, p = k0 && T3.dc && T3.dc.byKey.get(k0); if(p) cutAt(hit0, p, ev); return; }
+  // éléments hors enveloppe (transparents) : on clique à travers, sauf Alt + clic ou s'il n'y a rien derrière
+  const isOut = (h) => { const p = T3.dc && T3.dc.byKey.get(h.object.userData.key); return p && p.type === C.OUT; };
+  const hit = ev.altKey ? hit0 : (hits.find((h) => !isOut(h)) || hit0), k = hit && hit.object.userData.key;
   const wh = T3.winPick && rc.intersectObjects(T3.winPick, false)[0];
   if(wh && (!hit || wh.distance <= hit.distance + 0.1) && !T3.winMode){ const key = 'W|' + wh.object.userData.win, cur = T3.sel || [];   // comme les murs : clic = une, Ctrl/⌘ = ajouter / retirer
     T3.sel = ev.ctrlKey || ev.metaKey || ev.shiftKey ? (cur.includes(key) ? cur.filter((x) => x !== key) : [...cur, key]) : [key]; T3.wsel = null; T3.wsels = null; T3.cutSel = null; build3D(); return; }
