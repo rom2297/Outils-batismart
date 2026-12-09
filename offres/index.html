@@ -583,7 +583,7 @@ function splitAdresse(label) {
   return m ? { rue: m[1].trim(), npa: m[2], localite: m[3].trim() } : { rue: String(label || '').replace(/\s*\((VD|FR|NE|VS|GE|JU|BE)\)\s*/g, '').trim(), npa: '', localite: '' };
 }
 /* « Chemin du Couchant 41 » → « Couchant 41 » (type de voie et article retirés) */
-const VOIE_RE = /^(?:rue|route|rte|chemin|ch|avenue|av|boulevard|bd|impasse|imp|place|pl|all[ée]e|sentier|quai|ruelle|passage|promenade|esplanade|mont[ée]e|faubourg|square|venelle|carrefour|rond-point|cour|clos|piazza|via|vicolo|strada)\.?\s+(?:(?:du|des|de la|de l['’]|de|d['’]|à la|au|aux|la|le|les|l['’])\s*)?/i;
+const VOIE_RE = /^(?:rue|route|rte|chemin|ch|avenue|av|boulevard|bd|impasse|imp|place|pl|all[ée]e|sentier|quai|ruelle|passage|promenade|esplanade|mont[ée]e|faubourg|square|venelle|carrefour|rond-point|cour|clos|piazza|via|vicolo|strada)\.?\s+(?:(?:de l|d|l)['’]\s*|(?:du|des|de la|à la|au|aux|de|la|le|les)\s+)?/i; // l'article doit être un mot entier (« Route de Lausanne » ≠ « de La… »)
 function sansVoie(rue) { const r = String(rue || '').trim(), x = r.replace(VOIE_RE, '').trim(); return x ? x.charAt(0).toUpperCase() + x.slice(1) : r; }
 /* nom du projet = fin de l'adresse + localité : « Couchant 41 Granges-de-Vesin » */
 function projetAuto(o) {
