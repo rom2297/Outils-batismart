@@ -1900,8 +1900,9 @@ body.noscroll{overflow:hidden}
   const segHitsPan = (p, A, B) => { const n = Math.max(40, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.2)); for (let k = 1; k < n; k++) { const x = A[0] + (B[0] - A[0]) * k / n, y = A[1] + (B[1] - A[1]) * k / n; if ((p.faces || []).some((f) => inRing(f, x, y))) return true; } return false; };
   function roofSplit(res, extra, i) {
     const p = res.pans[i], cs = ((extra && extra.rcuts) || []).filter((c) => c && isFinite(c.E) && isFinite(c.dx) && roofPanOf(res, c) === i);
-    roofLinks(res, extra).forEach((l) => { if (segHitsPan(p, l.A, l.B)) cs.push({ E: l.A[0], N: l.A[1], dx: l.B[0] - l.A[0], dy: l.B[1] - l.A[1] }); });
-    ((extra && extra.rlines) || []).forEach((l) => { if (!l || !l.A || !l.B) return; const X = rlExt(l); if (segHitsPan(p, X.A, X.B)) cs.push({ E: l.A[0], N: l.A[1], dx: l.B[0] - l.A[0], dy: l.B[1] - l.A[1] }); });   // division du toit en 2 clics
+    const rlSkip = (extra && extra.rlskip) || {};
+    roofLinks(res, extra).forEach((l) => { if (((rlSkip[(l.vis || []).join('-')]) || []).includes(i)) return; if (segHitsPan(p, l.A, l.B)) cs.push({ E: l.A[0], N: l.A[1], dx: l.B[0] - l.A[0], dy: l.B[1] - l.A[1] }); });
+    ((extra && extra.rlines) || []).forEach((l) => { if (!l || !l.A || !l.B || (l.skip || []).includes(i)) return; const X = rlExt(l); if (segHitsPan(p, X.A, X.B)) cs.push({ E: l.A[0], N: l.A[1], dx: l.B[0] - l.A[0], dy: l.B[1] - l.A[1] }); });   // division du toit en 2 clics
     if (!cs.length || !p.faces) return null;
     const big = 1e3, half = (c, sgn) => { const m = Math.hypot(c.dx, c.dy) || 1, ux = c.dx / m, uy = c.dy / m, nx = -uy * sgn, ny = ux * sgn;
       const A = [c.E - ux * big, c.N - uy * big], B = [c.E + ux * big, c.N + uy * big]; return [[A, B, [B[0] + nx * big, B[1] + ny * big], [A[0] + nx * big, A[1] + ny * big], A]]; };
@@ -5431,13 +5432,14 @@ function drawCuts(g, DC, P, res){
     roofLineSegs([pi], c.E, c.N, c.dx, c.dy).forEach(([a, b]) => { const A = v3(a), B = v3(b); line(grp, A, B); T3.cutSegs.push({ t: 'r', ri, pi, A, B, obj: grp }); }); });
   C.roofLinks(res, S.extra).forEach((l) => { const L = Math.hypot(l.B[0] - l.A[0], l.B[1] - l.A[1]), pis = res.pans.map((p, i) => i).filter((i) => C.segHitsPan(res.pans[i], l.A, l.B));
     const grp = new THREE.Group(); grp.renderOrder = 5; g.add(grp);
-    roofLineSegs(pis, l.A[0], l.A[1], l.B[0] - l.A[0], l.B[1] - l.A[1], [0, L]).forEach(([a, b]) => { const A = v3(a), B = v3(b); line(grp, A, B); T3.cutSegs.push({ t: 'rl', vis: l.vis, A, B, obj: grp }); }); });
+    const sk = (S.extra.rlskip || {})[(l.vis || []).join('-')] || [];
+    pis.filter((pi) => !sk.includes(pi)).forEach((pi) => roofLineSegs([pi], l.A[0], l.A[1], l.B[0] - l.A[0], l.B[1] - l.A[1], [0, L]).forEach(([a, b]) => { const A = v3(a), B = v3(b); line(grp, A, B); T3.cutSegs.push({ t: 'rl', vis: l.vis, pi, A, B, obj: grp }); })); });
   (S.extra.rlines || []).forEach((l0, li) => { if(!l0 || !l0.A || !l0.B) return; const l = C.rlExt(l0), L = Math.hypot(l.B[0] - l.A[0], l.B[1] - l.A[1]), pis = res.pans.map((p, i) => i).filter((i) => C.segHitsPan(res.pans[i], l.A, l.B));
     const grp = new THREE.Group(); grp.renderOrder = 5; g.add(grp);
-    roofLineSegs(pis, l.A[0], l.A[1], l.B[0] - l.A[0], l.B[1] - l.A[1], [0, L]).forEach(([a, b]) => { const A = v3(a), B = v3(b); line(grp, A, B); T3.cutSegs.push({ t: 'L', li, A, B, obj: grp }); }); });
+    pis.filter((pi) => !(l0.skip || []).includes(pi)).forEach((pi) => roofLineSegs([pi], l.A[0], l.A[1], l.B[0] - l.A[0], l.B[1] - l.A[1], [0, L]).forEach(([a, b]) => { const A = v3(a), B = v3(b); line(grp, A, B); T3.cutSegs.push({ t: 'L', li, pi, A, B, obj: grp }); })); });
   // segment sélectionné : tube bleu (Suppr : ce segment ; Maj + Suppr : toute la ligne)
   const cs = T3.cutSel; if(cs){ const tm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#1c7ed6'), depthTest: false, transparent: true, opacity: 0.9 });
-    T3.cutSegs.filter((sg) => sg.t === cs.t && (cs.t === 'L' ? sg.li === cs.i : cs.t === 'r' ? sg.ri === cs.i : cs.t === 'rl' ? sg.vis.includes(cs.i) : cs.t === 'h' ? sg.ci === cs.i && sg.i === cs.edge && sg.j === cs.j : sg.vi === cs.i && sg.k === cs.k)).forEach((sg) => {
+    T3.cutSegs.filter((sg) => sg.t === cs.t && (cs.t === 'L' ? sg.li === cs.i && (cs.pi == null || sg.pi === cs.pi) : cs.t === 'r' ? sg.ri === cs.i : cs.t === 'rl' ? sg.vis.includes(cs.i) && (cs.pi == null || sg.pi === cs.pi) : cs.t === 'h' ? sg.ci === cs.i && sg.i === cs.edge && sg.j === cs.j : sg.vi === cs.i && sg.k === cs.k)).forEach((sg) => {
       const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(sg.A, sg.B), 2, 0.07, 6, false), tm); m.renderOrder = 6; sg.obj.add(m); }); }
 }
 // glisser une coupe (tous les modes) : la ligne rouge la plus proche du pointeur, à moins de 8 px
@@ -5575,8 +5577,8 @@ function cutGhost(ev){
   T3.tipHover = true; return true;
 }
 function dragEnd(){ const d = T3 && T3.drag; if(!d) return false; T3.drag = null; T3.ctl.enabled = true; T3.r.domElement.style.cursor = T3.cutMode ? 'crosshair' : '';
-  if(d.t === 'L'){ T3.cutSel = { t: 'L', i: d.sg.li }; T3.sel = []; T3.wsel = null; build3D(); hint3('Division du toit sélectionnée — Suppr : enlever · Échap : désélectionner'); return true; }
-  if(d.t === 'rl'){ T3.cutSel = { t: 'rl', i: d.sg.vis[0], vis: d.sg.vis }; T3.sel = []; T3.wsel = null; build3D(); hint3('Prolongement en toiture d\'une coupe verticale — Suppr : détacher de la toiture · Échap : désélectionner'); return true; }
+  if(d.t === 'L'){ T3.cutSel = { t: 'L', i: d.sg.li, pi: d.sg.pi }; T3.sel = []; T3.wsel = null; build3D(); hint3('Fragment de division sélectionné (ce pan) — Suppr : enlever ce fragment · Maj + Suppr : toute la division · Échap : désélectionner'); return true; }
+  if(d.t === 'rl'){ T3.cutSel = { t: 'rl', i: d.sg.vis[0], vis: d.sg.vis, pi: d.sg.pi }; T3.sel = []; T3.wsel = null; build3D(); hint3('Fragment en toiture d\'une coupe verticale (ce pan) — Suppr : enlever ce fragment · Maj + Suppr : détacher toute la toiture · Échap : désélectionner'); return true; }
   if(d.t === 'r'){ if(d.moved){ const z = faceZ(d.sg.pi, d.nE, d.nN); Object.assign(d.c, { E: +d.nE.toFixed(3), N: +d.nN.toFixed(3), Z: +(z != null ? z : d.nZ).toFixed(3) }); T3.sel = []; complementsChanged(); hint3(''); return true; }
     T3.cutSel = { t: 'r', i: d.sg.ri }; T3.sel = []; T3.wsel = null; build3D(); hint3(`Coupe de toiture (${roofTip(d.sg.pi, d.c, d.c.E, d.c.N, d.c.Z)}) — glisser : déplacer · double-clic : mesure · Suppr : supprimer`); return true; }
   const m = T3.cutMode; T3.cutMode = null; setCutMode(m); if(!m) hint3('');
@@ -6158,7 +6160,13 @@ function wDelete(){ if(!T3 || !T3.wsel) return; const u = T3.wsel; S.extra.fenet
 // Suppr dans la vue 3D : coupe sélectionnée, fenêtre sélectionnée, sinon éléments sélectionnés → hors enveloppe
 document.addEventListener('keydown', (e) => { if(!T3 || $('t-3d').hidden) return; const t = e.target; if(t && /INPUT|SELECT|TEXTAREA/.test(t.tagName)) return;
   if(e.key === 'Delete' || e.key === 'Backspace'){
+    if(T3.cutSel && T3.cutSel.t === 'rl' && !e.shiftKey && T3.cutSel.pi != null){ e.preventDefault(); const k = (T3.cutSel.vis || [T3.cutSel.i]).join('-'), m = S.extra.rlskip = S.extra.rlskip || {};
+      m[k] = [...new Set([...(m[k] || []), T3.cutSel.pi])]; T3.cutSel = null; S.extra.plafOffK = []; T3.sel = []; complementsChanged(); hint3('Fragment enlevé sur ce pan (Ctrl+Z pour annuler).'); return; }
     if(T3.cutSel && T3.cutSel.t === 'rl'){ e.preventDefault(); const vis = T3.cutSel.vis || [T3.cutSel.i]; T3.cutSel = null; vis.forEach((vi) => { const c = S.extra.vcuts[vi]; if(c) delete c.roof; }); T3.sel = []; complementsChanged(); hint3('Toiture détachée de la coupe verticale (Ctrl+Z pour annuler).'); return; }
+    if(T3.cutSel && T3.cutSel.t === 'L' && !e.shiftKey && T3.cutSel.pi != null){ e.preventDefault(); const li = T3.cutSel.i, pi = T3.cutSel.pi, l = (S.extra.rlines || [])[li]; T3.cutSel = null;
+      if(l){ l.skip = [...new Set([...(l.skip || []), pi])];   // fragment de la division enlevé sur ce pan ; plus aucun fragment : division supprimée
+        const left = S.res.pans.map((p, i) => i).filter((i) => !l.skip.includes(i) && C.segHitsPan(S.res.pans[i], C.rlExt(l).A, C.rlExt(l).B)); if(!left.length) S.extra.rlines.splice(li, 1); }
+      S.extra.plafOffK = []; T3.sel = []; complementsChanged(); hint3('Fragment de division enlevé sur ce pan (Maj + Suppr : toute la division · Ctrl+Z pour annuler).'); return; }
     if(T3.cutSel && T3.cutSel.t === 'L'){ e.preventDefault(); const i = T3.cutSel.i; T3.cutSel = null; (S.extra.rlines || []).splice(i, 1); S.extra.plafOffK = []; T3.sel = []; complementsChanged(); hint3('Division du toit enlevée.'); return; }
     if(T3.cutSel && T3.cutSel.t === 'r'){ e.preventDefault(); const i = T3.cutSel.i; T3.cutSel = null; (S.extra.rcuts || []).splice(i, 1); T3.sel = []; complementsChanged(); hint3('Coupe de toiture supprimée (Ctrl+Z pour annuler).'); return; }
     if(T3.cutSel){ e.preventDefault(); const c = T3.cutSel; T3.cutSel = null;
