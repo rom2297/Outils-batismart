@@ -1896,7 +1896,8 @@ body.noscroll{overflow:hidden}
     parts.sort((a, c) => a.c[0] - c.c[0] || a.c[1] - c.c[1]); parts.forEach((x) => { x.f = x.area / tot; }); return parts;
   }
   // division du toit : la droite des 2 points traverse tout le toit (prolongée de 60 m de chaque côté)
-  const rlExt = (l) => { const dx = l.B[0] - l.A[0], dy = l.B[1] - l.A[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m; return { A: [l.A[0] - ux * 60, l.A[1] - uy * 60], B: [l.B[0] + ux * 60, l.B[1] + uy * 60] }; };
+  const rlExt = (l) => { if (l.local) return { A: l.A, B: l.B };   // Maj + 2e clic : seulement les pans touchés entre les 2 points
+    const dx = l.B[0] - l.A[0], dy = l.B[1] - l.A[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m; return { A: [l.A[0] - ux * 60, l.A[1] - uy * 60], B: [l.B[0] + ux * 60, l.B[1] + uy * 60] }; };
   const segHitsPan = (p, A, B) => { const n = Math.max(40, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.2)); for (let k = 1; k < n; k++) { const x = A[0] + (B[0] - A[0]) * k / n, y = A[1] + (B[1] - A[1]) * k / n; if ((p.faces || []).some((f) => inRing(f, x, y))) return true; } return false; };
   function roofSplit(res, extra, i) {
     const p = res.pans[i], cs = ((extra && extra.rcuts) || []).filter((c) => c && isFinite(c.E) && isFinite(c.dx) && roofPanOf(res, c) === i);
@@ -5191,7 +5192,7 @@ function setCutMode(m){
   T3.r.domElement.style.cursor = T3.cutMode ? 'crosshair' : '';
   T3.rlA = null;
   $('d3-tip').textContent = T3.cutMode === 'h' ? 'Coupe horizontale : cliquez sur une façade sous l\'égout (toutes les façades) · sur le toit ou un pignon : plancher des combles (au-dessus non chauffé) · glisser une ligne pour la déplacer (accroche aux niveaux, Maj : 10 cm) · Échap : terminer'
-    : T3.cutMode === 'v' ? 'Coupe verticale : cliquez sur la façade à l\'endroit du changement (accroche aux angles et aux tableaux de fenêtres) · sur le toit : 2 points (accroche aux angles et arêtes) = division du toit seul · sélectionnée, T la relie à la toiture · glisser une ligne rouge pour la déplacer · Échap : terminer'
+    : T3.cutMode === 'v' ? 'Coupe verticale : cliquez sur la façade à l\'endroit du changement (accroche aux angles et aux tableaux de fenêtres) · sur le toit : 2 points (accroche aux angles et arêtes) = division de tout le toit ; Maj sur le 2e point = seulement les pans entre les 2 points · sélectionnée, T la relie à la toiture · glisser une ligne rouge pour la déplacer · Échap : terminer'
     : '';
 }
 // ---- mesurette : 2 clics sur le bâtiment (accroche aux sommets à 14 px), distance 3D, en plan et dénivelé
@@ -5262,7 +5263,7 @@ function rlineClick(ev, hit){
   const q = roofSnap(ev, hit);
   if(!T3.rlA){ T3.rlA = q; hint3(`Division du toit : 1er point posé${q.kind ? ' (' + q.kind + ')' : ''} — cliquez le 2e point sur le toit · Échap : annuler`); return; }
   const A = T3.rlA; T3.rlA = null; ghostOff(); if(Math.hypot(q.E - A.E, q.N - A.N) < 0.3){ hint3('Points trop proches.'); return; }
-  (S.extra.rlines = S.extra.rlines || []).push({ A: [+A.E.toFixed(3), +A.N.toFixed(3)], B: [+q.E.toFixed(3), +q.N.toFixed(3)] });
+  (S.extra.rlines = S.extra.rlines || []).push(Object.assign({ A: [+A.E.toFixed(3), +A.N.toFixed(3)], B: [+q.E.toFixed(3), +q.N.toFixed(3)] }, ev.shiftKey ? { local: true } : {}));
   T3.sel = []; complementsChanged(); hint3('Toit divisé. Sélectionnez une partie puis « Ne pas couper ce toit » pour la chauffer jusqu\'au toit (combles partiels). Clic sur la ligne + Suppr : enlever.');
 }
 // ---- plancher des combles posé par la coupe horizontale (sur le toit ou le pignon) : combles partiels à cette cote
@@ -5550,11 +5551,11 @@ function ghostOff(){ if(T3 && T3.ghost){ T3.sc.remove(T3.ghost); T3.ghost.geomet
 function cutGhost(ev){
   const hit = ray3(ev).intersectObjects(T3.pick || [], false)[0], p = hit && T3.dc && T3.dc.byKey.get(hit.object.userData.key);
   if(p && p.kind === 'toit' && T3.cutMode === 'v'){ const q = roofSnap(ev, hit), A = T3.rlA; ghostOff();
-    const pts = []; if(A){ const L = Math.hypot(q.E - A.E, q.N - A.N); if(L > 0.05){ const X = C.rlExt({ A: [A.E, A.N], B: [q.E, q.N] }), LX = Math.hypot(X.B[0] - X.A[0], X.B[1] - X.A[1]), pis = S.res.pans.map((pp, i) => i).filter((i) => C.segHitsPan(S.res.pans[i], X.A, X.B));
+    const pts = []; if(A){ const L = Math.hypot(q.E - A.E, q.N - A.N); if(L > 0.05){ const X = C.rlExt({ A: [A.E, A.N], B: [q.E, q.N], local: ev.shiftKey }), LX = Math.hypot(X.B[0] - X.A[0], X.B[1] - X.A[1]), pis = S.res.pans.map((pp, i) => i).filter((i) => C.segHitsPan(S.res.pans[i], X.A, X.B));
       roofLineSegs(pis, X.A[0], X.A[1], X.B[0] - X.A[0], X.B[1] - X.A[1], [0, LX]).forEach(([a, b]) => pts.push(v3(a), v3(b))); } }
     const mk = new THREE.Vector3(q.E - T3.o[0], q.Z - T3.o[2], -(q.N - T3.o[1])), d = 0.15; pts.push(mk.clone().add(new THREE.Vector3(-d, 0, 0)), mk.clone().add(new THREE.Vector3(d, 0, 0)), mk.clone().add(new THREE.Vector3(0, 0, -d)), mk.clone().add(new THREE.Vector3(0, 0, d)));
     T3.ghost = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x1c7ed6, dashSize: 0.25, gapSize: 0.1, depthTest: false, transparent: true })); T3.ghost.computeLineDistances(); T3.ghost.renderOrder = 7; T3.sc.add(T3.ghost); T3.render();
-    hint3(A ? `Division du toit : ${fmt(Math.hypot(q.E - A.E, q.N - A.N))} m en plan${q.kind ? ' · ' + q.kind : ''} — clic : 2e point` : `Division du toit : 1er point${q.kind ? ' (' + q.kind + ')' : ''}`); T3.tipHover = true; return true; }
+    hint3(A ? `Division du toit : ${fmt(Math.hypot(q.E - A.E, q.N - A.N))} m en plan${q.kind ? ' · ' + q.kind : ''} — clic : 2e point (tout le toit) · Maj + clic : seulement les pans entre les 2 points` : `Division du toit : 1er point${q.kind ? ' (' + q.kind + ')' : ''}`); T3.tipHover = true; return true; }
   if(p && p.kind === 'toit' && T3.cutMode === 'h'){ ghostOff(); const q = roofSnap(ev, hit); hint3(`Plancher des combles ici : cote ${(q.Z - plafZr() >= 0 ? '+' : '')}${(q.Z - plafZr()).toFixed(2)} m${q.kind ? ' (' + q.kind + ')' : ''} — clic pour poser (cote modifiable)`); T3.tipHover = true; return true; }
   if(p && p.kind === 'toit'){ const res = S.res, o = T3.o, E = hit.point.x + o[0], N = o[1] - hit.point.z, Z = hit.point.y + o[2], pi = p.pan, pan = res.pans[pi], flat = pan.az == null || pan.tilt <= 3; let dx, dy;
     if(!flat){ const a = pan.az * Math.PI / 180, sx = Math.sin(a), sy = Math.cos(a); [dx, dy] = T3.cutMode === 'h' ? [sy, -sx] : [sx, sy]; }
