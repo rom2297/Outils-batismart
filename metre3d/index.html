@@ -2587,18 +2587,12 @@ body.noscroll{overflow:hidden}
     let wins = wl.map((w, k) => ({ wn: w.wn || '', grp: w.grp || '', parent: w.parent || '', facade: w.f.facade || '', porte: w.f.type === 'Porte', n: w.f.nombre || 1, a: w.f.l * w.f.h, fsA: num(w.f.fs) != null ? num(w.f.fs) * (w.f.nombre || 1) * w.f.l * w.f.h : null, fsW: num(w.f.fs) != null ? (w.f.nombre || 1) * w.f.l * w.f.h : 0, dims: `${r2(w.f.l)}×${r2(w.f.h)}`,
       name: `${w.f.type === 'Porte' ? 'P' : 'F'}-${String(k + 1).padStart(2, '0')} ${w.wn ? w.wn + ' ' : ''}${w.grp ? w.grp + ' ' : ''}${w.f.niveau || ''} ${r2(w.f.l)}×${r2(w.f.h)}` }));
     const byKind = (arr) => [arr.filter((w) => !w.porte), arr.filter((w) => w.porte)];
-    const shrink = (arr) => {
-      if (arr.length > 10) { const g = {}; arr.forEach((w) => { const k = `${w.wn}|${w.grp}|${w.parent}|${w.a.toFixed(2)}`; const x = g[k] = g[k] || Object.assign({}, w, { n: 0, fsA: 0, fsW: 0, name: `${w.wn ? w.wn + ' ' : ''}${w.grp ? w.grp + ' ' : ''}${w.facade || '?'} ${w.dims}` }); x.n += w.n; if(w.fsA != null){ x.fsA += w.fsA; x.fsW += w.fsW; } });
-        const m = Object.values(g); if (m.length <= 10) { rep.notes.push(`${arr.length} ouvertures regroupées par dimensions identiques (${m.length} lignes).`); arr = m; } }
-      if (arr.length > 10) { const g = {}; arr.forEach((w) => { const gk = `${w.wn}|${w.grp}|${w.parent}`, x = g[gk] = g[gk] || Object.assign({}, w, { n: 0, a: 0, cnt: 0, fsA: 0, fsW: 0 }); x.cnt += w.n; x.a += w.n * w.a; x.n = 1; if(w.fsA != null){ x.fsA += w.fsA; x.fsW += w.fsW; } x.name = `${w.porte ? 'Portes' : 'Fenêtres'} ${w.wn ? w.wn + ' ' : ''}${w.grp ? w.grp + ' ' : ''}${w.facade || '?'} (${x.cnt} pces)`; });
-        arr = Object.values(g); rep.notes.push(`Plus de 10 ouvertures : regroupées par élément parent (${arr.length} lignes).`); }
-      if (arr.length > 10) { rep.notes.push('Plus de 10 groupes : seules les 10 premières lignes sont exportées.'); arr = arr.slice(0, 10); }
-      return arr;
-    };
+    // chaque ouverture sur sa propre ligne (Nombre = 1), sans limite de codes : Fe-1, Fe-2… Fe-11…
+    const shrink = (arr) => arr.flatMap((w) => w.n > 1 ? [...Array(w.n)].map(() => Object.assign({}, w, { n: 1, fsA: w.fsA != null ? w.fsA / w.n : null, fsW: w.fsW != null ? w.fsW / w.n : null })) : [w]);
     const [fe, po] = byKind(wins);
     [[shrink(fe), 'Fe', 'Fenêtre'], [shrink(po), 'Po', 'Porte']].forEach(([arr, pr, ty]) => arr.forEach((w, k) => {
       const r = 10 + i++, o = /^Pan /.test(w.facade) ? w.facade.slice(4) : w.facade;
-      set(F, 'A' + r, `${pr}-${k + 1}`); set(F, 'B' + r, w.name.replace(/\s+/g, ' ').trim()); set(F, 'C' + r, ty); set(F, 'D' + r, ORI[o] || ''); set(F, 'F' + r, r2(w.a)); set(F, 'L' + r, w.n);
+      set(F, 'A' + r, `${pr}-${k + 1}`); set(F, 'B' + r, (w.name.replace(/^[FP]-\d+\s*/, '').replace(/\s+/g, ' ').trim()) || `${pr}-${k + 1}`); set(F, 'C' + r, ty); set(F, 'D' + r, ORI[o] || ''); set(F, 'F' + r, r2(w.a)); set(F, 'L' + r, w.n);
       if (w.parent) set(F, 'M' + r, w.parent);
       const v = pr === 'Po' ? (th.porte || {}) : Object.assign({}, th.fen || {}, (w.grp && th.fenG && th.fenG[w.grp]) || {}), code = `${pr}-${k + 1}`;
       const fsLine = w.fsW > 0 && w.fsA != null ? Math.round(w.fsA / w.fsW * 100) / 100 : null;
