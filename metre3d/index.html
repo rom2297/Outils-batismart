@@ -4856,7 +4856,7 @@ $('pl-auto').onclick = () => {
     if(idx.length) go(idx[0]);
   };
 };
-window.__m3d.elevGeom = (i, f) => elevGeom(S.plans[i], f); window.__m3d.detect = (i, z) => detectWindows(S.plans[i], z); window.__m3d.findSimilar = (i, pts) => findSimilar(S.plans[i], pts);
+window.__m3d.exApply = (...a) => exApply(...a); window.__m3d.changed = () => complementsChanged(); window.__m3d.elevGeom = (i, f) => elevGeom(S.plans[i], f); window.__m3d.detect = (i, z) => detectWindows(S.plans[i], z); window.__m3d.findSimilar = (i, pts) => findSimilar(S.plans[i], pts);
 function sideLenOrig(o){ const b = S.b ? (S.b.__k ? S.b.__orig : S.b) : S.bOrig; if(!b) return NaN; const L = sideLens(b); return L[o]; }   // bâtiment séparé, sans correction de longueurs
 
 // ============================================================ photo de façade : redressement (homographie) + échelle 3D
@@ -6546,11 +6546,43 @@ const exBase = () => S.res ? (S.res.zFloor != null ? S.res.zFloor : S.res.tMin) 
 const exList = () => (S.extra.extru || []).filter((x) => x && S.bOrig && x.uuid === S.bOrig.props.UUID);
 const exKind = () => { const r = document.querySelector('input[name=ex-kind]:checked'); return r ? r.value : 'ext'; };
 function exForm(){ const k = exKind(); $('ex-ext').hidden = k !== 'ext'; $('ex-ss').hidden = k !== 'ss'; $('ex-all').hidden = k !== 'ss'; }
+// ---- choix de l'utilisateur (types, noms, toits non coupés) conservés quand le bâtiment est refait : reportés par position, pas par numéro
+const kpIn = (mp, x, y) => mp.some((pg) => { const inR = (r) => { let c = false; for(let a = 0, b = r.length - 1; a < r.length; b = a++){ const [xi, yi] = r[a], [xj, yj] = r[b]; if((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; }; return inR(pg[0]) && !pg.slice(1).some(inR); });
+function kpSamples(mp){ let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; mp.forEach((pg) => pg[0].forEach(([x, y]) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }));
+  const out = []; for(const n of [7, 25]){ for(let i = 0; i < n; i++) for(let j = 0; j < n; j++){ const x = a + (c - a) * (i + 0.5) / n, y = b + (d - b) * (j + 0.5) / n; if(kpIn(mp, x, y)) out.push([x, y]); } if(out.length >= 3) break; } return out; }
+const kpFace = (f) => { let nx = 0, ny = 0, nz = 0; f.forEach((p, i) => { const q = f[(i + 1) % f.length]; nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]); }); return { mp: [[f.map((v) => [v[0], v[1]])]], n: [nx, ny, nz], p0: f[0] }; };
+const kpZ = (pl, x, y) => Math.abs(pl.n[2]) < 1e-9 ? null : pl.p0[2] - (pl.n[0] * (x - pl.p0[0]) + pl.n[1] * (y - pl.p0[1])) / pl.n[2];
+function kpGeo(res, p){   // géométrie commune : mur {o,u,mp en (s, z)} ou surface en plan {planes}
+  if(p.kind === 'mur'){ if(p.edge >= 0 && p.poly){ const e = res.edges[p.edge]; return { w: true, o: e.p1, u: e.u, mp: p.poly }; } const q = p.plane; return q && q.poly && q.o && q.t ? { w: true, o: q.o, u: q.t, mp: q.poly } : null; }
+  if(p.rpolys) return { planes: p.rpolys }; if(p.kind === 'toit') return { planes: ((res.pans[p.pan] || {}).faces || []).map(kpFace) };
+  const mp = p.mp2d || (p.poly2d ? [p.poly2d] : [[res.edges.map((e) => e.p1)]]); return { planes: [{ mp, n: [0, 0, 1], p0: [0, 0, p.z || 0] }] }; }
+const kpHit = (gN, gO, pt) => { if(gN.w){ if(!gO.w || Math.abs(gN.u[0] * gO.u[1] - gN.u[1] * gO.u[0]) > 0.05) return false; const x = gN.o[0] + gN.u[0] * pt[0], y = gN.o[1] + gN.u[1] * pt[0], dx = x - gO.o[0], dy = y - gO.o[1];
+    return Math.abs(dx * gO.u[1] - dy * gO.u[0]) < 0.1 && kpIn(gO.mp, dx * gO.u[0] + dy * gO.u[1], pt[1]); }
+  return !gO.w && gO.planes.some((pl) => { if(!kpIn(pl.mp, pt[0], pt[1])) return false; const z = kpZ(pl, pt[0], pt[1]); return z != null && (pt[2] == null || Math.abs(z - pt[2]) < 0.35); }); };
+const kpPts = (g) => g.w ? kpSamples(g.mp) : g.planes.flatMap((pl) => kpSamples(pl.mp).map(([x, y]) => [x, y, kpZ(pl, x, y)]));
+function kpBest(gN, olds){ const pts = kpPts(gN); if(!pts.length) return null; const n = new Map(); pts.forEach((pt) => { const o = olds.find((q) => kpHit(gN, q.g, pt)); if(o) n.set(o, (n.get(o) || 0) + 1); });
+  const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] >= pts.length * 0.5 ? b[0] : null; }
+function keepTake(){ const res = S.res, ex = S.extra; if(!res) return null; const adj = Object.assign({}, ex.adj), names = Object.assign({}, ex.names);
+  return { res, adj, names, off: ex.plafOff || [], offK: ex.plafOffK || [], pieces: C.decompose(res, ex).map((p) => ({ p, g: kpGeo(res, p) })).filter((x) => x.g) }; }
+function keepPut(k){ if(!k || !S.res) return 0; const res = S.res, ex = S.extra;
+  const oldP = k.res.pans.map((p, i) => ({ i, g: { planes: (p.faces || []).map(kpFace) } })), o2n = new Map();   // ancien pan → nouveaux pans
+  res.pans.forEach((p, j) => { const b = (p.faces || []).length && kpBest({ planes: p.faces.map(kpFace) }, oldP); if(b) o2n.set(b.i, [...(o2n.get(b.i) || []), j]); });
+  const mapP = (a) => [...new Set((a || []).flatMap((i) => o2n.get(i) || []))];
+  ex.plafOff = mapP(k.off); ex.plafOffK = k.offK.flatMap((q) => { const m = /^T\|(\d+)\|(.*)$/.exec(q); return m ? (o2n.get(+m[1]) || []).map((j) => `T|${j}|${m[2]}`) : [q]; });
+  (ex.rlines || []).forEach((l) => { if(l && l.skip) l.skip = mapP(l.skip); }); Object.keys(ex.rlskip || {}).forEach((q) => { ex.rlskip[q] = mapP(ex.rlskip[q]); });
+  (ex.fenetres || []).forEach((f) => { if(f.pos3 && f.pos3.pi != null){ const j = o2n.get(f.pos3.pi); if(j && j.length) f.pos3.pi = j[0]; } });
+  ex.adj = {}; ex.names = {};
+  Object.entries(k.names).forEach(([q, v]) => { const m = /^V\|(\d+)\|(.*)$/.exec(q); if(!m) return; const a = k.res.edges[+m[1]], j = a ? res.edges.findIndex((e) => Math.hypot(e.p1[0] - a.p1[0], e.p1[1] - a.p1[1]) < 0.05 && Math.hypot(e.p2[0] - a.p2[0], e.p2[1] - a.p2[1]) < 0.05) : -1; if(j >= 0) ex.names[`V|${j}|${m[2]}`] = v; });
+  for(let pass = 0; pass < 2; pass++) C.decompose(res, ex).forEach((p) => { const g = kpGeo(res, p); if(!g) return; const b = kpBest(g, k.pieces.filter((x) => x.p.kind === p.kind)); if(!b) return;   // 2 passes : un type « hors enveloppe » peut créer d'autres morceaux
+      const t = k.adj[b.p.key], nm = k.names[C.nameKey(b.p.key)]; if(t && t !== p.def) ex.adj[p.key] = t; if(nm) ex.names[C.nameKey(p.key)] = nm; });
+  const kept = new Set(Object.values(ex.adj)); return [...new Set(Object.values(k.adj))].filter((t) => !kept.has(t)).length; }
 async function exApply(geom, msg){
+  const kp = geom ? keepTake() : null;
   if(geom){ S.extra.adj = {}; S.extra.names = {}; }
   if(T3) T3.sel = []; EX.on = false; EX.pts = [];
   try { await analyseBuilding(S.bOrig, S.whyOrig, S.manualOrig); } catch(ex){ status('Calcul : ' + ex.message, true); return; }
-  undoLater(); renderExtru(); if(msg) status(msg + (geom ? ' Types choisis dans la 3D remis par défaut.' : ''));
+  let lost = 0; if(kp){ lost = keepPut(kp); complementsChanged(); }
+  undoLater(); renderExtru(); if(msg) status(msg + (lost ? ' Attention : un type choisi à la main n\'a pas retrouvé sa paroi, contrôlez la 3D.' : ''));
 }
 function renderExtru(){
   const box = $('ex-plan'); if(!box) return; exForm();
