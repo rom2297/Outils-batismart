@@ -121,7 +121,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
 .guide .exp button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .tabs button.done::after{content:" ✓";color:var(--accent);font-weight:700}
 .occ{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}.occ label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:500;color:var(--muted);margin:0}.occ input{width:80px}
-input.need{border-color:var(--crit-e);background:color-mix(in srgb,var(--crit-e) 8%,var(--bg))}
+input.need{border-color:var(--crit-e)!important;background:color-mix(in srgb,var(--crit-e) 8%,var(--bg))!important}
 #d3-lines input.th{width:70px}#d3-thw input{width:80px}
 .cbcheck{display:flex;flex-wrap:wrap;gap:6px 8px}
 .cbcheck span{font-size:13px;padding:5px 10px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface)}
@@ -178,6 +178,14 @@ input[type=number]{width:90px;font-family:var(--mono);font-size:13px}
 .hb{cursor:help}th.hb{text-decoration:underline dotted;text-underline-offset:3px}
 h2.hb::after,h3.hb::after{content:"?";display:inline-block;margin-left:6px;width:14px;height:14px;border:1px solid currentColor;border-radius:50%;font:600 10px/13px var(--sans);text-align:center;letter-spacing:0;vertical-align:1px;opacity:.6}
 .nobulle .hb{cursor:auto;text-decoration:none}.nobulle .hb::after{display:none}
+.d3nav{position:absolute;left:10px;top:10px;display:flex;gap:6px}.d3nav button{background:color-mix(in srgb,var(--surface) 92%,transparent)}.d3nav button[aria-pressed=false]{opacity:.6;text-decoration:line-through}
+.exact{margin:4px 0}.exact summary{cursor:pointer;font-size:12px;color:var(--muted)}.qty{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}.qty button{flex:1 1 30%;padding:6px 4px;font-size:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--q);border-radius:4px}.qty button.on{background:var(--q);border-color:var(--q);color:#fff;font-weight:600}
+.q-ex{--q:#c2562a}.q-nc{--q:#6b5bb5}.q-ch{--q:#a8325e}.q-te{--q:#7a5c32}.q-out{--q:#66727a}
+.goto{padding:3px 10px;font-size:12.5px;margin-left:6px}
+@keyframes flash{0%,60%{outline:3px solid var(--accent);outline-offset:3px}100%{outline:3px solid transparent;outline-offset:3px}}.flash{animation:flash 2.4s ease-out}
+.ask3{position:fixed;z-index:9000;width:300px;padding:12px;background:var(--surface);color:var(--ink);border:1px solid var(--accent);border-radius:var(--radius);box-shadow:0 8px 28px rgba(0,0,0,.25);font-size:13px}.ask3 label{display:block;font-weight:600;margin-bottom:6px}.ask3 .r{display:flex;gap:6px;align-items:center}.ask3 input{flex:1;min-width:0;padding:6px 8px}.ask3 button{padding:6px 10px}.ask3 p{margin:6px 0 0;color:var(--muted);font-size:12px}
+html:not(.nobulle) .dup{display:none}#steps[hidden]{display:none}
+#cb-lines tr.sub td{border-top:0;opacity:.85}#cb-lines tr.sub td:first-child{padding-left:22px}#cb-lines tr.grp button{min-width:46px}
 .mlist li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
 .mlist li .v{font-family:var(--mono);margin-left:auto;white-space:nowrap}
 .x{background:transparent;border:none;color:var(--muted);padding:2px 6px;font-size:16px;line-height:1}
@@ -334,8 +342,8 @@ body.noscroll{overflow:hidden}
     <ol class="guide" id="guide" aria-label="Prochaine étape"></ol>
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected="true" data-tab="t-res" id="tb-res"><b>1</b> Bâtiment</button>
-      <button role="tab" aria-selected="false" data-tab="t-plans" id="tb-plans"><b>2</b> Plans &amp; fenêtres <span class="badge" id="bd-plans">0</span></button>
-      <button role="tab" aria-selected="false" data-tab="t-3d" id="tb-3d"><b>3</b> Enveloppe 3D</button>
+      <button role="tab" aria-selected="false" data-tab="t-3d" id="tb-3d"><b>2</b> Enveloppe 3D</button>
+      <button role="tab" aria-selected="false" data-tab="t-plans" id="tb-plans"><b>3</b> Fenêtres &amp; plans <span class="badge" id="bd-plans">0</span></button>
       <button role="tab" aria-selected="false" data-tab="t-cecb" id="tb-cecb"><b>4</b> CECB <span class="badge" id="bd-cecb">0</span></button>
       <span class="undo"><button type="button" class="ghost sm" id="undo" title="Annuler (Ctrl+Z)" aria-label="Annuler" disabled>↶</button><button type="button" class="ghost sm" id="redo" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" disabled>↷</button></span>
     </div>
@@ -429,7 +437,7 @@ body.noscroll{overflow:hidden}
             <h3>Général</h3><dl><dt>Ctrl + Z / Y</dt><dd>annuler / rétablir</dd><dt>?</dt><dd>cette aide</dd></dl></div>
         </div></dialog>
       <div class="v3dwrap"><div class="v3d" id="v3d"><div class="empty" id="v3d-empty" style="padding-top:120px">La vue 3D apparaît après l'analyse d'un bâtiment.</div>
-        <div class="d3edit" id="d3-edit" aria-live="polite"></div><div class="d3tip" id="d3-tip" aria-live="polite"></div></div>
+        <div class="d3edit" id="d3-edit" aria-live="polite"></div><div class="d3tip" id="d3-tip" aria-live="polite"></div><div class="d3nav"><button type="button" class="ghost sm" id="d3-center">⌖ Recentrer</button><button type="button" class="ghost sm" id="d3-nb" aria-pressed="true">Voisins</button></div></div>
         <div class="d3side"><div class="d3win" id="d3-measlist" hidden></div><div class="d3wiz" id="d3-wiz"></div><div class="d3win" id="d3-win"></div><aside class="legend" id="d3-legend" aria-label="Légende des couleurs"></aside></div></div>
       <div id="d3-side">
         <details class="cuts" id="d3-cutbox"><summary><b>Découpes des façades</b> <span class="note">— plusieurs types de façade</span></summary>
@@ -538,7 +546,7 @@ body.noscroll{overflow:hidden}
           <p class="note">Valeur à l'année près, interpolée entre les périodes. Murs, toitures, fenêtres : moyenne du catalogue Batismart (époques constructives) et des valeurs <a href="https://www.geak.ch/media/typische_uwerte_lebensdauer_kennzahlen_heizwaerme_strom_weblinks.pdf" target="_blank" rel="noopener">GEAK</a> / <a href="https://enbau-online.ch/bautechnik-der-gebaeudehuelle/1-3-gebaeudehuelle-seit-1900/" target="_blank" rel="noopener">enbau-online</a> / exigences SIA 380/1 et MoPEC ; fourchette = les deux sources réunies. Contre terrain, non chauffé, sols, portes et g : estimations. Pour un calcul exact d'une paroi connue : <a href="../isobase/" target="_blank" rel="noopener">IsoBase CH › ThermoPlan</a>.</p></details>
       </div>
       <div class="tablewrap"><table class="edit" id="cb-lines"><thead><tr><th>Code</th><th>Élément</th><th>Type CECB</th><th>Orient.</th><th class="n">Net m²</th><th title="Composition : U calculé couche par couche (Rsi + Σ d/λ + Rse). Ép. = épaisseur totale mesurée (embrasure), + isol. = isolant ajouté (rénovation)">Composition · ép. cm · + isol. cm</th><th class="n" title="Valeur U [W/(m²K)]">U W/(m²K)</th><th class="n" title="Facteur de réduction b [–]">b</th></tr></thead><tbody></tbody></table></div>
-      <p class="note">b vaut 1 contre l'extérieur et 0 contre chauffé (pré-rempli, modifiable). Contre non chauffé (sous-sol, combles, locaux annexes) : 0.8 d'office. Contre terrain, b est <b>calculé</b> (EN ISO 13370) d'après la 3D : surface, périmètre exposé, profondeur sous le terrain et U de l'élément — survolez la case pour le détail. Une valeur saisie à la main remplace le défaut ou le calcul (videz-la pour y revenir). Un U saisi peut être recopié sur les autres éléments du même type. Pour changer un type : onglet 3.</p>
+      <p class="note">b vaut 1 contre l'extérieur et 0 contre chauffé (pré-rempli, modifiable). Contre non chauffé (sous-sol, combles, locaux annexes) : 0.8 d'office. Contre terrain, b est <b>calculé</b> (EN ISO 13370) d'après la 3D : surface, périmètre exposé, profondeur sous le terrain et U de l'élément — survolez la case pour le détail. Une valeur saisie à la main remplace le défaut ou le calcul (videz-la pour y revenir). Une ligne par type de paroi ; ▸ montre le détail par orientation si les valeurs diffèrent. Pour changer un type : onglet 2.</p>
       <h2 style="margin-top:18px">Fenêtres et portes</h2>
       <div class="tablewrap"><table class="edit" id="d3-thw"><thead><tr><th></th><th class="n">Surface m²</th><th class="n">U W/(m²K)</th><th class="n">g</th><th class="n">b</th><th class="n">Part vitrée</th><th class="n">Ombrage</th></tr></thead><tbody></tbody></table></div>
       <p class="note" id="cb-wins"></p>
@@ -1662,7 +1670,7 @@ body.noscroll{overflow:hidden}
       h.push([`${fen.reduce((s, f) => s + (f.nombre || 1), 0)} ouverture(s) saisie(s), ${fmt(Afen)} m² (` + Object.entries(byO).map(([o, a]) => `${o} ${fmt(a)}`).join(', ') + ') — déduites des murs par le template.',
         'Contrôler l\'exhaustivité (portes, jours de cave, lucarnes)', 'Moyen']);
     } else {
-      h.push(['Fenêtres et portes absentes du modèle 3D : surfaces nettes = brutes.', 'Relevé des ouvertures (onglet 2 Plans et fenêtres)', 'Élevé']);
+      h.push(['Fenêtres et portes absentes du modèle 3D : surfaces nettes = brutes.', 'Relevé des ouvertures (onglet 3 Fenêtres et plans)', 'Élevé']);
     }
     if (extra.corrNote && extra.corrL && Object.keys(extra.corrL).length) h.push([extra.corrNote, 'Vérifier que les cotes sont au nu extérieur des murs', 'Faible']);
     const dt = res.tMax - res.tMin;
@@ -2723,7 +2731,8 @@ const ocol = (o) => OCOL[o] || 'var(--o-x)';
 const S = { extra:{combles:null, soussol:null, sre:{}, fenetres:[]}, plans:[], pendingPlanMeta:{}, sel:null, gdal:null, ds:null, tileName:null, tileExtent:null, blds:null, roofs:null, b:null, res:null, nb:null, hyps:null, tplBuf:null, tplName:null, n:0 };
 
 // ------------------------------------------------------------ UI helpers
-function step(k, state){ const li = document.querySelector(`#steps li[data-k="${k}"]`); if(li){ li.classList.remove('run','done'); if(state) li.classList.add(state);} }
+function step(k, state){ const li = document.querySelector(`#steps li[data-k="${k}"]`); if(li){ li.classList.remove('run','done'); if(state) li.classList.add(state);}
+  const st = $('steps'); st.hidden = k === 'calc' && state === 'done'; st.closest('section').querySelector('h2').hidden = st.hidden; }   // une fois l'analyse finie, seule la ligne d'état reste
 function resetSteps(from){ const ks=['geo','tile','gdal','terrain','calc']; ks.slice(ks.indexOf(from)).forEach(k=>step(k,null)); }
 function status(msg, err){ const s=$('status'); s.textContent = msg||''; s.classList.toggle('err', !!err); }
 // aucune erreur silencieuse : tout plantage non intercepté s'affiche dans la barre d'état
@@ -3020,7 +3029,7 @@ function render(){
   const wo = winByFacade(); const Afen=Object.values(wo).reduce((s,a)=>s+a,0), AfenW=Object.keys(g).reduce((s,o)=>s+(wo[o]||0),0);
   let h = `<div class="head"><div><h3>${esc(S.meta.label)}</h3>
     <div class="sub">EGID <span class="mono">${esc(S.meta.egid||'?')}</span> · tuile <span class="mono">${esc(S.meta.tileId)}</span> · modèle 3D ${esc(b.props.HERKUNFT_JAHR||'?')} · ${esc(S.why)}</div></div>
-    <div class="actions"><a class="btn ghost" target="_blank" rel="noopener" title="Orthophoto récente centrée sur le bâtiment : contrôler qu'il n'a pas changé depuis le modèle 3D" href="https://map.geo.admin.ch/?lang=fr&E=${Math.round(S.sel.E)}&N=${Math.round(S.sel.N)}&zoom=13&crosshair=marker&bgLayer=ch.swisstopo.swissimage">Vérifier sur map.geo.admin.ch</a><button id="dl-c" type="button" title="Remplit l'export Excel généré par l'outil CECB, prêt à réimporter">Export CECB</button><button id="dl-x" class="ghost" type="button">Excel métré v24</button><button id="dl-s" class="ghost" type="button">Plan SVG</button><button id="dl-j" class="ghost" type="button">JSON</button></div></div>`;
+    <div class="actions"><a class="btn ghost" target="_blank" rel="noopener" title="Orthophoto récente centrée sur le bâtiment : contrôler qu'il n'a pas changé depuis le modèle 3D" href="https://map.geo.admin.ch/?lang=fr&E=${Math.round(S.sel.E)}&N=${Math.round(S.sel.N)}&zoom=13&crosshair=marker&bgLayer=ch.swisstopo.swissimage">Vérifier sur map.geo.admin.ch</a><button id="dl-c" type="button" hidden title="Remplit l'export Excel généré par l'outil CECB, prêt à réimporter">Export CECB</button><button id="dl-x" hidden class="ghost" type="button">Excel métré v24</button><button id="dl-s" class="ghost" type="button">Plan SVG</button><button id="dl-j" class="ghost" type="button">JSON</button></div></div>`;
   const DC = window.cecbData ? window.cecbData() : null, L = DC ? DC.lines : [];
   const sumK = (f) => L.filter(f).reduce((s,x)=>s+x.net,0);
   const Am = sumK(x=>x.kind==='mur'), At = sumK(x=>x.kind==='toit'||x.kind==='plafond'), As = sumK(x=>x.kind==='sol'), Ao = L.reduce((s,x)=>s+x.open,0);
@@ -3038,7 +3047,7 @@ function render(){
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button type="button" class="ghost sm" id="emp-go" aria-pressed="${S.empMode?'true':'false'}" title="Le volume 3D couvre tout un îlot : tracez le contour du bâtiment sur le plan cadastral (clics sur les angles, accrochage aux angles du modèle 3D), on garde l'intérieur">▭ Tracer l'emprise du bâtiment</button><button type="button" class="ghost sm" id="sp-go" title="Le volume 3D englobe aussi une autre adresse : tracez la limite (2 clics sur le plan), on garde le côté de la croix">✂ Couper par une ligne</button><label class="sm" title="Les petits bouts de mur (< 0.5 m de large) qui dépassent aux angles sont supprimés automatiquement ; cochez pour les garder" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="keep-nubs" ${S.extra.keepNubs?'checked':''}> garder les petits appendices</label><button type="button" class="ghost sm" id="emp-add" aria-pressed="${S.empMode&&S.empAdd?'true':'false'}" title="Fermer un retrait : 2 clics sur les angles de part et d&#39;autre + Entrée. Ajouter une partie manquante : tracez la zone. La toiture prolonge les pans voisins.">＋ Combler / agrandir</button>${S.extra.extend?`<button type="button" class="ghost sm" id="emp-add-undo">Annuler l'ajout</button>`:''}${(b.splitLines||[]).length||b.splitPoly?`<button type="button" class="ghost sm" id="sp-undo">Annuler la séparation</button>`:''}<label class="note" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="cad-on"${S.cadastre?' checked':''}> Fond cadastre</label><span class="note" id="sp-msg" style="flex-basis:100%"></span></div></div><div class="col">`;
   h += `<div><h2>Éléments CECB</h2><div class="tablewrap"><table><thead><tr><th>Code</th><th>Élément</th><th class="n">Net m²</th></tr></thead><tbody>` +
     L.map(x=>`<tr><td class="mono" style="white-space:nowrap">${x.code}</td><td>${esc(x.name.replace(' (3D)',''))}<div class="note">${esc(x.type)}</div></td><td class="n">${fmt(x.net)}</td></tr>`).join('') +
-    `</tbody></table></div><p class="note">Ce sont les lignes exportées. Pour changer le type d'un mur ou d'un pan : onglet <b>3 Enveloppe 3D</b>. Fenêtres non saisies : onglet <b>2</b>.</p></div>`;
+    `</tbody></table></div><p class="note">Ce sont les lignes exportées. Pour changer le type d'un mur ou d'un pan : onglet <b>2 Enveloppe 3D</b>. Fenêtres non saisies : onglet <b>3</b>.</p></div>`;
   h += `</div></div>`;
   h += `<details><summary>Contrôle : 3D brute par orientation et toiture</summary><div class="split" style="margin-top:8px"><div>`;
   h += `<div class="tablewrap"><table><thead><tr><th>Orientation</th><th class="n">Long. m</th><th class="n">Hors-sol m²</th><th class="n">H moy. m</th><th class="n">Terrain m</th></tr></thead><tbody>`;
@@ -3049,9 +3058,9 @@ function render(){
   h += `<div class="tablewrap"><table><thead><tr><th>Pan</th><th class="n">Pente °</th><th class="n">Azimut °</th><th class="n">Surf. m²</th></tr></thead><tbody>`;
   res.pans.forEach(p=>{ const o=p.az==null?'Plat':C.sector(p.az); h+=`<tr><td>${p.az==null?'':`<span class="dot" style="background:${ocol(o)}"></span>`}${o}</td><td class="n">${fmt(p.tilt,1)}</td><td class="n">${p.az==null?'—':fmt(p.az,1)}</td><td class="n">${fmt(p.A)}</td></tr>`; });
   h += `</tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="n">${fmt(Ar)}</td></tr></tfoot></table></div><p class="note">Toiture sans débords ; avec débords : ${fmt(res.roofDebord)} m².</p></div></div></details>`;
-  const hyLi = ([d,a,c])=>`<li><span><span class="chip c-${c}">${c}</span></span><div><div>${esc(d)}</div><div class="act">→ ${esc(a)}</div></div></li>`;
-  const hyTop = S.hyps.filter(x=>x[2]==='Bloquant'||x[2]==='Élevé'), hyRest = S.hyps.filter(x=>!(x[2]==='Bloquant'||x[2]==='Élevé'));
-  h += `<div><h2>Points à vérifier · ${cnt('Bloquant')} bloquant(s), ${cnt('Élevé')} élevé(s)</h2><ul class="hyps">${hyTop.map(hyLi).join('') || '<li><span></span><div class="note">Rien de bloquant.</div></li>'}</ul>` +
+  const hyLi = ([d,a,c])=>`<li><span><span class="chip c-${c}">${c}</span></span><div><div>${esc(d)}</div><div class="act">${(() => { const f = FIXES.find((q) => q[0].test(d)); return f ? `<button type="button" class="ghost sm" data-fix="${f[1]}">Régler →</button> ` : '→ '; })()}${esc(a)}</div></div></li>`;
+  const hyTop = [...S.hyps.filter(x=>x[2]==='Bloquant'), ...S.hyps.filter(x=>x[2]==='Élevé')], hyRest = S.hyps.filter(x=>!(x[2]==='Bloquant'||x[2]==='Élevé'));
+  h += `<div><h2>Points à vérifier · ${cnt('Bloquant')} bloquant(s), ${cnt('Élevé')} important(s)</h2><ul class="hyps">${hyTop.map(hyLi).join('') || '<li><span></span><div class="note">Rien de bloquant.</div></li>'}</ul>` +
     (hyRest.length ? `<details><summary>${hyRest.length} autre(s) hypothèse(s) et informations</summary><ul class="hyps">${hyRest.map(hyLi).join('')}</ul></details>` : '') + `</div>`;
   h += `<details><summary>Détail par segment de façade</summary><div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Orientation</th><th class="n">Azimut °</th><th class="n">Long. m</th><th class="n">Surf. hors-sol m²</th><th class="n">Surf. modèle m²</th><th class="n">Haut mur m</th><th class="n">Terrain m</th></tr></thead><tbody>` +
     res.edges.map(e=>`<tr><td>${e.orientation}</td><td class="n">${fmt(e.az,1)}</td><td class="n">${fmt(e.L)}</td><td class="n">${fmt(e.area)}</td><td class="n">${fmt(e.areaTotal)}</td><td class="n">${fmt(e.ztop)}</td><td class="n">${fmt(e.tMin)}–${fmt(e.tMax)}</td></tr>`).join('') + `</tbody></table></div></details>`;
@@ -3088,7 +3097,7 @@ async function dlCecb(){
     const DC = window.cecbData(); const PTR = ptCalc(), dd = { meta:S.meta, res:S.res, extra:S.extra, groups:C.groupsOf(S.res), sector:C.sector, lines:DC.lines, wins:DC.wins, th:S.extra.th || {}, defB:C.defB,
       pts: PTR ? PTR.rows.filter((r) => r.on && r.L > 0).map((r) => ({ type: r.type, name: r.name, L: r.L, psi: r.psiV, b: r.bV })) : [] };
     const pre = CECBExport.buildCecbFile(S.cecbBuf, dd).rep;
-    if(pre.missing && pre.missing.length && !confirm(`Valeurs obligatoires manquantes pour l'import CECB (${pre.missing.length}) :\n\n${pre.missing.slice(0, 25).join(', ')}${pre.missing.length > 25 ? '…' : ''}\n\nSaisie : onglet 4 (U, b, fenêtres, occupation). L'outil CECB refusera l'import tant qu'elles manquent.\n\nExporter quand même ?`)){ status('Export CECB annulé : complétez les valeurs manquantes (onglet 3 Enveloppe 3D, onglet 2 Plans et fenêtres).'); return; }
+    if(pre.missing && pre.missing.length && !confirm(`Valeurs obligatoires manquantes pour l'import CECB (${pre.missing.length}) :\n\n${pre.missing.slice(0, 25).join(', ')}${pre.missing.length > 25 ? '…' : ''}\n\nSaisie : onglet 4 (U, b, fenêtres, occupation). L'outil CECB refusera l'import tant qu'elles manquent.\n\nExporter quand même ?`)){ status('Export CECB annulé : complétez les valeurs manquantes (onglet 4 CECB).'); return; }
     const { out, rep } = CECBExport.buildCecbFile(S.cecbBuf, dd);
     const base = S.cecbName.replace(/\.xls$/i, '');
     save(new Blob([out], { type:'application/vnd.ms-excel' }), `${base}_metre3D.xls`);
@@ -3120,8 +3129,13 @@ function summary(){
     complements:S.extra, voisins_3m:S.nb, hypotheses:S.hyps.map(([d,a,c])=>({desc:d, action:a, criticite:c})) };
 }
 // ============================================================ onglets
-const TABS = ['t-res', 't-plans', 't-3d', 't-cecb'];
+const TABS = ['t-res', 't-3d', 't-plans', 't-cecb'];
 document.querySelectorAll('.tabs button').forEach((bt) => bt.addEventListener('click', () => showTab(bt.dataset.tab)));
+// ouvre l'endroit où un point se règle, et le fait clignoter
+function goFix(k){ const [tab, id] = k.split('#'); if(id && /^wz-/.test(id)){ S.wizOpen = S.wizOpen || { cb: true, ss: true, vol: true }; S.wizOpen[id.slice(3)] = true; }
+  showTab(tab); setTimeout(() => { const e = id && $(id); if(!e) return; if(e.tagName === 'DETAILS') e.open = true; e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 2600); }, tab === 't-3d' ? 250 : 60); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if(b){ e.preventDefault(); goFix(b.dataset.fix); } });
+const FIXES = [[/^Statut des combles|^Combles /, 't-3d#wz-cb'], [/^Sous-sol/, 't-3d#wz-ss'], [/^Pas de sous-sol/, 't-3d#wz-ss'], [/SRE/, 't-cecb#c-sre'], [/^Fenêtres et portes absentes|ouverture\(s\)/, 't-plans#qw'], [/^Terrain/, 't-res#c-adv'], [/voisin ACCOLÉ|mitoyenneté|^Volume 3D séparé|incohérent/, 't-3d'], [/^Murs comptés/, 't-3d#wz-ss']];
 function showTab(id){
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === id ? 'true' : 'false'));
   TABS.forEach((t) => { $(t).hidden = t !== id; });
@@ -3152,14 +3166,13 @@ function renderGuide(){
   const mm = has ? cecbMissing(cecbData()) : null;
   const done = { 't-res': has, 't-plans': nF > 0, 't-3d': has && !!S.v3dSeen, 't-cecb': has && mm && mm.n === 0 && !!S.exported };
   Object.entries(done).forEach(([id, ok]) => { const bt = document.querySelector(`.tabs [data-tab="${id}"]`); if(bt) bt.classList.toggle('done', ok); });
-  const next = !has ? 'Entrez l\'adresse à gauche puis « Chercher » (déposez la tuile si elle est demandée).'
-    : !(comb && ss) ? 'Onglet <b>3 Enveloppe 3D</b>, panneau de droite : combles et sous-sol, chauffés ou non.'
-    : !nP ? 'Onglet <b>2 Plans</b> : ajoutez les élévations en PDF, puis « Auto : élévations ».'
-    : !nF ? 'Onglet <b>2 Plans</b> : « Auto : élévations », ou dessinez les fenêtres (outil Fenêtre).'
-    : !S.v3dSeen ? 'Onglet <b>3 Enveloppe 3D</b> : contrôlez les couleurs ; un clic sur un mur change son type.'
-    : mm && mm.n ? `Onglet <b>4 CECB</b> : ${mm.n} information(s) obligatoire(s) à compléter (U, b, fenêtres, occupation), puis exportez.`
-    : S.exported ? 'Exporté. Toute modification peut être réexportée.' : 'Onglet <b>4 CECB</b> : tout est complet, exportez vers l\'outil CECB.';
-  g.innerHTML = `<li class="next"><span class="lbl">Prochaine étape</span> ${next}</li>` +
+  const [next, to, el] = !has ? ['Entrez l\'adresse à gauche puis « Chercher » (déposez la tuile si elle est demandée).']
+    : !comb ? ['Les combles sont-ils chauffés ?', 't-3d', 'wz-cb'] : !ss ? ['Y a-t-il un sous-sol, et est-il chauffé ?', 't-3d', 'wz-ss']
+    : !S.v3dSeen ? ['Contrôlez les couleurs dans la 3D : un clic sur un mur change son type.', 't-3d']
+    : !nF ? ['Saisissez les fenêtres : depuis les plans, une photo, ou posées directement sur la 3D.', 't-plans']
+    : mm && mm.n ? [`Complétez ${mm.n} valeur(s) obligatoire(s) : U, b, fenêtres, occupation.`, 't-cecb']
+    : S.exported ? ['Exporté. Toute modification peut être réexportée.'] : ['Tout est complet : exportez vers l\'outil CECB.', 't-cecb', 'cb-export'];
+  g.innerHTML = `<li class="next"><span class="lbl">Prochaine étape</span> ${next}${to ? ` <button type="button" class="goto" data-fix="${to}${el ? '#' + el : ''}">Y aller →</button>` : ''}</li>` +
     (has ? `<li class="exp"><button type="button" data-go="t-cecb" class="${S.v3dSeen ? 'primary' : ''}">Export CECB</button><button type="button" data-go="dl-x">Excel métré</button></li>` : '');
 }
 document.addEventListener('click', (e) => { if(e.target.closest('#dl-c, #dl-x')){ S.exported = true; setTimeout(renderGuide, 0); } });
@@ -3169,7 +3182,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('#guide [
   showTab(k); });
 function updateBadges(){
   renderGuide();
-  $('bd-plans').textContent = S.plans.length;
+  $('bd-plans').textContent = (S.extra.fenetres || []).reduce((a, f) => a + (f.nombre || 1), 0);
 }
 function complementsChanged(){
   if(typeof undoLater === 'function') undoLater();
@@ -4588,15 +4601,15 @@ function build3D(){
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: opacity < 1, opacity, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, clippingPlanes: faces === b.faces ? clipF : [] }));
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: opacity < 1, opacity, depthWrite: opacity > 0.3, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, clippingPlanes: faces === b.faces ? clipF : [] }));
     g.add(m);
-    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.35, clippingPlanes: faces === b.faces ? clipF : [] }));
+    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: opacity < 0.3 ? 0.13 : 0.35, clippingPlanes: faces === b.faces ? clipF : [] }));
     g.add(ed);
   };
   const DC = T3.view !== 'ori' ? cecbData() : null; T3.pick = []; T3.dc = DC;
   drawMeas(g, P);
   if(DC){ drawDecomp(g, DC, P, b, res, ink); drawCuts(g, DC, P, res); } else mesh(b.faces, (t) => (isVert(t) ? (OC[edgeOrient(t)] || col('--o-x')) : roofC), res.dz, 1);
-  S.blds.filter((o) => o !== b && o !== b.__orig && o !== b.__root).forEach((o) => mesh(o.faces, () => nbC, res.dz, 0.55));
+  S.blds.filter((o) => o !== b && o !== b.__orig && o !== b.__root).forEach((o) => { if(!S.nbOff) mesh(o.faces, () => nbC, res.dz, 0.16); });
   const rest = (b.__rest || (b.__orig && b.__orig.__rest)); if(rest && rest.length) mesh(rest, () => nbC, res.dz, 0.55);
   if(b.extru && b.extru.ghosts.length){ const gc = new THREE.Color('#b08d57'); mesh(b.extru.ghosts, () => gc, res.dz, 0.45); }   // extrusions non chauffées   // partie séparée (autre adresse)
   // terrain moyen
@@ -4668,14 +4681,15 @@ function build3D(){
   });
   T3.nWin = nWin; T3.nOff = nOff;
   const top = Math.max(...res.pans.map((p) => p.zmax)) - z0;
-  if(T3.b !== b){ T3.ctl.target.set(0, top * 0.4, 0);
+  if(T3.b !== b || T3.recenter){ T3.recenter = false; T3.ctl.target.set(0, top * 0.45, 0);
   // caméra : face à la façade qui porte le plus de fenêtres (sinon vue sud-est)
   const byF = {}; (S.extra.fenetres || []).forEach((f) => { if(f.pos && f.facade) byF[f.facade] = (byF[f.facade] || 0) + 1; });
   const best = Object.entries(byF).sort((u, v) => v[1] - u[1])[0];
   let dir = [0.7, -0.7];
   if(best){ const es = res.edges.filter((e) => e.orientation === best[0]); if(es.length){ const nx = es.reduce((s, e) => s + e.n[0] * e.L, 0), ny = es.reduce((s, e) => s + e.n[1] * e.L, 0), m = Math.hypot(nx, ny) || 1;
     const c = Math.cos(0.45), s = Math.sin(0.45); dir = [(nx * c - ny * s) / m, (nx * s + ny * c) / m]; } }
-  T3.cam.position.set(dir[0] * R * 4.2, R * 1.8 + top, -dir[1] * R * 4.2);
+  { const md = Math.hypot(dir[0], dir[1]) || 1, el = 0.42, half = Math.min(19, Math.atan(Math.tan(19 * Math.PI / 180) * T3.cam.aspect) * 180 / Math.PI) * Math.PI / 180, dist = Math.hypot(R, top / 2) / Math.sin(half) * 0.92;   // le bâtiment remplit la vue
+    T3.cam.position.set(dir[0] / md * Math.cos(el) * dist, top * 0.45 + Math.sin(el) * dist, -dir[1] / md * Math.cos(el) * dist); }
   T3.cam.updateProjectionMatrix(); T3.ctl.update(); }
   T3.b = b;
   const present = [...new Set(res.edges.map((e) => e.orientation))];
@@ -4847,7 +4861,7 @@ $('pl-auto').onclick = () => {
       <div class="tablewrap"><table class="edit" style="margin-top:6px"><thead><tr><th>Page</th><th>Façade</th><th class="n">Fenêtres</th><th class="n">Cotées</th><th class="n">Toit</th><th>Écartées</th><th class="n">Long. plan / 3D</th></tr></thead><tbody>
       ${R.rep.map((r) => `<tr class="go" data-pi="${S.plans.indexOf(r.p)}" title="Afficher cette page"><td>p.${r.p.page} ▸</td><td>${esc(r.fac)}</td>${r.err ? `<td colspan="5" class="note">${esc(r.err)} — repère et détection manuels</td>` :
         `<td class="n">${r.n}</td><td class="n">${r.nC}</td><td class="n">${r.nR}${r.nX ? ` (+${r.nX} chem.)` : ''}</td><td class="mono" style="font-size:12px">${r.nD ? r.drop.join(' · ') : '—'}</td><td class="n">${fmt(r.w)} / ${fmt(sideLenOrig(r.fac))} m</td>`}</tr>`).join('')}</tbody></table></div>
-      <p class="note">Dimensions calées sur la cote du plan si elle est à ±12 % de la mesure. Formes sans cote écartées (terrasses, garde-corps, annexes…), sauf soupiraux et fenêtres de toit. Portes au sol non détectées : outil Fenêtre. Liste complète : onglet 2, sous les plans.</p></details></div>`);
+      <p class="note">Dimensions calées sur la cote du plan si elle est à ±12 % de la mesure. Formes sans cote écartées (terrasses, garde-corps, annexes…), sauf soupiraux et fenêtres de toit. Portes au sol non détectées : outil Fenêtre. Liste complète : onglet 3, sous les plans.</p></details></div>`);
     status(`Élévations traitées : ${tot} fenêtres.${R.corrChanged ? ' Maquette 3D corrigée avec les longueurs des plans.' : ''}`);
     const idx = R.rep.map((r) => S.plans.indexOf(r.p)).filter((i) => i >= 0);
     const go = (i) => { selectPlan(i); setTool('rect'); $('pl-pending').innerHTML = rptHTML; bind(); };
@@ -5207,8 +5221,9 @@ function renderDecomp(){
     const cur = ps.every((p) => p.type === ps[0].type) ? ps[0].type : '';
     const ln1 = DC.lineOf.get(ps[0].key), oneLine = ln1 && ps.length === ln1.keys.length && ps.every((p) => DC.lineOf.get(p.key) === ln1);
     box.innerHTML = `<div class="d3h">${oneLine ? `<span class="mono">${esc(ln1.code)}</span> ${esc(ln1.name)}${ps.length > 1 ? ` <span class="note">(${ps.length} morceaux)</span>` : ''}` : ps.length === 1 ? esc(ps[0].label) : ps.length + ' éléments'} <span class="mono">${fmt(A)} m²</span></div>
-      <label for="d3-name">Nom <span class="note">(même nom + même type + même orientation = une ligne CECB)</span></label>${nameSel(ps[0].zone, 'id="d3-name" style="width:100%;margin-bottom:6px"', !ps.every((p) => p.zone === ps[0].zone))}
-      ${same ? `<label for="d3-type">Type CECB</label><select id="d3-type">${cur ? '' : '<option selected disabled>— plusieurs —</option>'}${opt(C.TYPES[ps[0].kind], cur)}</select>` : '<div class="note">Sélection mixte (murs / toits / sols) : choisissez des éléments du même genre.</div>'}
+      ${same ? `<div class="qty">${qTypes(ps[0].kind).map(([k, l]) => `<button type="button" data-qt="${k}" class="q-${k}${ps.every((p) => tCat(p.type) === k) ? ' on' : ''}">${l}</button>`).join('')}</div>` : ''}
+      <label for="d3-name">Nom <span class="note"></span></label>${nameSel(ps[0].zone, 'id="d3-name" style="width:100%;margin-bottom:6px"', !ps.every((p) => p.zone === ps[0].zone))}
+      ${same ? `<details class="exact"><summary>Type CECB exact</summary><select id="d3-type">${cur ? '' : '<option selected disabled>— plusieurs —</option>'}${opt(C.TYPES[ps[0].kind], cur)}</select></details>` : '<div class="note">Sélection mixte (murs / toits / sols) : choisissez des éléments du même genre.</div>'}
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">
         ${!oneLine && ln1 && ln1.keys.length > 1 && ps.every((p) => DC.lineOf.get(p.key) === ln1) ? `<button type="button" class="ghost sm" id="d3-line">Tout l'élément ${esc(ln1.code)} (${ln1.keys.length} morceaux)</button>` : ''}
         ${ps.length === 1 && ps[0].kind === 'mur' ? `<button type="button" class="ghost sm" id="d3-all">Toute la façade ${esc(ps[0].orientation)} (même partie)</button>` : ''}
@@ -5216,6 +5231,7 @@ function renderDecomp(){
         ${S.extra.combles === 'partiels' && ps.every((p) => p.kind === 'toit' && p.pan != null) ? (() => { const off = new Set(S.extra.plafOff || []), offK = new Set(S.extra.plafOffK || []), bk = (p) => p.key.replace(/\|h$/, ''), all = ps.every((p) => /^T\|\d+\|r/.test(p.key) ? offK.has(bk(p)) : off.has(p.pan));
           return `<button type="button" class="ghost sm" id="d3-plafoff" title="Combles partiels : ce toit est-il coupé par le faux-plafond ?">${all ? '✂ Couper ce toit au faux-plafond' : 'Ne pas couper ce toit (chauffé jusqu\'au toit)'}</button>`; })() : ''}
         <button type="button" class="ghost sm" id="d3-def">Type par défaut</button><button type="button" class="ghost sm" id="d3-clear">Désélectionner</button></div>`;
+    box.querySelectorAll('[data-qt]').forEach((b) => { b.onclick = () => { S.extra.adj = S.extra.adj || {}; ps.forEach((p) => { const t = qType(p, b.dataset.qt); if(t === p.def) delete S.extra.adj[p.key]; else S.extra.adj[p.key] = t; }); complementsChanged(); }; });
     if($('d3-type')) $('d3-type').onchange = (e) => setType(ps, e.target.value);
     $('d3-name').onchange = (e) => applyName(ps.map((p) => p.key), e.target.value);
     if($('d3-all')) $('d3-all').onclick = () => { const p = ps[0]; T3.sel = DC.pieces.filter((q) => q.kind === 'mur' && q.orientation === p.orientation && q.band === p.band && q.ter === p.ter && q.zone === p.zone).map((q) => q.key); build3D(); };
@@ -5235,7 +5251,7 @@ function renderDecomp(){
       return `<tr data-wl="${i}" class="${on ? 'on' : ''}"><td class="mono" style="white-space:nowrap"><span class="dot" style="background:${x.cat === 'Porte' ? '#c08457' : '#9fd3ff'}"></span> ${x.code}</td><td>${esc(x.name || '—')} <span class="note">(${x.n} pce${x.n > 1 ? 's' : ''})</span></td><td>${esc(x.cat)}</td><td>${esc(x.o)}</td><td class="n">${fmt(x.A)}</td><td class="n">—</td><td class="n">${fmt(x.A)}</td></tr>`; }).join('');
   $('d3-tot').innerHTML = `<td colspan="4">Enveloppe thermique (${DC.lines.length} éléments${DC.pieces.some((p) => p.type === C.OUT) ? ', hors enveloppe exclus' : ''})</td><td class="n">${fmt(tot.g)}</td><td class="n">${fmt(tot.o)}</td><td class="n"><b>${fmt(tot.n)}</b></td>`;
   const nw = DC.wins.filter((w) => !w.out).length, no = DC.wins.length - nw;
-  $('d3-wins').textContent = DC.wins.length ? `${nw} ouverture(s) rattachée(s) à leur élément parent${no ? `, ${no} hors enveloppe` : ''} — surfaces déduites dans la colonne « Ouvertures ».` : 'Aucune ouverture saisie (onglet 2 ou outil Fenêtres).';
+  $('d3-wins').textContent = DC.wins.length ? `${nw} ouverture(s) rattachée(s) à leur élément parent${no ? `, ${no} hors enveloppe` : ''} — surfaces déduites dans la colonne « Ouvertures ».` : 'Aucune ouverture saisie (onglet 3 ou outil Fenêtres).';
 }
 function renderCuts(){
   const cuts = S.extra.cuts || [], tb = $('d3-cuts').tBodies[0];
@@ -5249,11 +5265,10 @@ function renderCuts(){
   tb.querySelectorAll('input').forEach((el) => { el.onchange = save; });
   tb.querySelectorAll('[data-del]').forEach((bt) => { bt.onclick = () => delHCut(+bt.dataset.del); });
 }
-$('d3-cut-add').onclick = () => { const cs = S.extra.cuts = S.extra.cuts || [], last = cs.length ? cs[cs.length - 1].z : 0;
-  const z = prompt('Cote du plan (m, par rapport au ±0.00) où commence la partie supérieure — p. ex. le dessus de la dalle du 1er étage :', (last + 2.8).toFixed(2));
+$('d3-cut-add').onclick = async () => { const cs = S.extra.cuts = S.extra.cuts || [], last = cs.length ? cs[cs.length - 1].z : 0;
+  const z = await ask3('Début de la partie supérieure', (last + 2.8).toFixed(2), 'Cote du plan, par rapport au ±0.00 : en général le dessus de la dalle');
   if(z == null) return; const v = parseFloat(String(z).replace(',', '.')); if(!isFinite(v)) return;
-  const name = prompt('Nom de la partie au-dessus (p. ex. « 1er étage isolé ») :', `niveau ${cs.length + 2}`) || '';
-  if(!cs.length && !S.extra.cutBase) S.extra.cutBase = prompt('Nom de la partie en dessous (p. ex. « rez non isolé ») :', 'partie basse') || '';
+  const name = `niveau ${cs.length + 2}`;
   addHCut(v, name); T3.sel = []; complementsChanged(); };
 // ---- découpes des façades : clés des morceaux renumérotées quand on ajoute / retire une coupe (types et noms conservés)
 const kParse = (k) => { const a = k.split('|'); if(!['M', 'L', 'V'].includes(a[0])) return null; const z = a.find((x) => /^z\d+$/.test(x)), v = a.find((x) => /^v\d+$/.test(x));
@@ -5370,17 +5385,26 @@ document.addEventListener('keydown', (e) => { if(!T3 || !T3.measMode || $('t-3d'
  
 document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && T3 && T3.cutMode && !$('t-3d').hidden){ if(T3.rlA){ T3.rlA = null; ghostOff(); hint3('1er point annulé.'); } else setCutMode(T3.cutMode); } });
 document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && T3) T3.escBusy = toolCur() !== 'sel' || !!T3.gdraw || !!T3.plafPick || $('d3-help').open; }, true);   // Échap quitte d'abord l'outil, ensuite le plein écran
+$('d3-center').onclick = () => { if(!T3 || !S.res) return; T3.recenter = true; build3D(); };
+$('d3-nb').onclick = () => { S.nbOff = !S.nbOff; $('d3-nb').setAttribute('aria-pressed', S.nbOff ? 'false' : 'true'); if(T3 && S.res) build3D(); };
+// petite saisie dans la page, à côté du curseur (remplace la fenêtre grise du navigateur) ; Entrée : valider, Échap : annuler
+const ASK = { x: innerWidth / 2, y: innerHeight / 2 }; ['pointerdown', 'pointerup'].forEach((ev) => document.addEventListener(ev, (e) => { ASK.x = e.clientX; ASK.y = e.clientY; }, true));
+function ask3(title, val, note, unit){ if(ASK.end) ASK.end(null); return new Promise((ok) => { const d = document.createElement('form'); d.className = 'ask3';
+  d.innerHTML = `<label>${esc(title)}</label><div class="r"><input type="text" value="${esc(val)}"${unit === '' ? '' : ' inputmode="decimal" class="num"'}>${unit === '' ? '' : `<span>${unit || 'm'}</span>`}<button type="submit">OK</button><button type="button" class="ghost">Annuler</button></div>${note ? `<p>${esc(note)}</p>` : ''}`;
+  document.body.appendChild(d); const w = d.offsetWidth, h = d.offsetHeight; d.style.left = Math.max(8, Math.min(innerWidth - w - 8, ASK.x + 14)) + 'px'; d.style.top = Math.max(8, Math.min(innerHeight - h - 8, ASK.y + 14)) + 'px';
+  const i = d.querySelector('input'), end = ASK.end = (v) => { if(!d.isConnected) return; ASK.end = null; d.remove(); ok(v); }; setTimeout(() => { i.focus(); i.select(); }, 0);
+  d.onsubmit = (e) => { e.preventDefault(); end(i.value); }; d.querySelector('.ghost').onclick = () => end(null); d.addEventListener('keydown', (e) => { e.stopPropagation(); if(e.key === 'Escape'){ e.preventDefault(); end(null); } }); }); }
 const hint3 = (t) => { $('d3-tip').textContent = t; };
 const zeroTxt = () => S.res && S.res.baseRef === 'plan' ? `±0.00 du plan (${fmt(S.res.zRefB)} m)` : `point 0 = terrain moyen (${fmt(S.res.zRefB != null ? S.res.zRefB : S.res.tRef)} m)`;
 // double-clic sur une ligne rouge : saisir la cote (horizontale) ou la distance depuis l'angle gauche (verticale)
-function cutDbl(ev){ const sg = segNear(ev); if(!sg || sg.t === 'rl') return;
-  if(sg.t === 'r'){ const c = S.extra.rcuts[sg.ri], pan = S.res.pans[sg.pi], q = roofAsk(sg.pi, rKind(pan, c.dx, c.dy), c.E, c.N, c.Z, c.dx, c.dy, 'Coupe de toiture'); if(!q) return;
+async function cutDbl(ev){ const sg = segNear(ev); if(!sg || sg.t === 'rl') return;
+  if(sg.t === 'r'){ const c = S.extra.rcuts[sg.ri], pan = S.res.pans[sg.pi], q = await roofAsk(sg.pi, rKind(pan, c.dx, c.dy), c.E, c.N, c.Z, c.dx, c.dy, 'Coupe de toiture'); if(!q) return;
     Object.assign(c, { E: +q.E.toFixed(3), N: +q.N.toFixed(3), Z: +q.Z.toFixed(3) }); T3.sel = []; complementsChanged(); return; }
-  if(sg.t === 'h'){ const c = S.extra.cuts[sg.ci], v = prompt(`Cote de la coupe « ${c.name || 'niveau ' + (sg.ci + 2)} » en m, par rapport au ${zeroTxt()} :`, c.z.toFixed(2)); if(v == null) return;
+  if(sg.t === 'h'){ const c = S.extra.cuts[sg.ci], v = await ask3(`Hauteur de la coupe « ${c.name || 'niveau ' + (sg.ci + 2)} »`, c.z.toFixed(2), `Par rapport au ${zeroTxt()}`); if(v == null) return;
     const z = parseFloat(String(v).replace(',', '.')); if(!isFinite(z)) return; const cs = S.extra.cuts, lo = sg.ci > 0 ? cs[sg.ci - 1].z + 0.05 : -Infinity, hi = sg.ci < cs.length - 1 ? cs[sg.ci + 1].z - 0.05 : Infinity;
     if(z <= lo || z >= hi){ hint3('Cette cote dépasse une coupe voisine : supprimez-la ou modifiez les deux.'); return; }
     c.z = Math.round(z * 100) / 100; T3.sel = []; complementsChanged(); }
-  else { const v = prompt(`Coupe verticale ${sg.f.e.orientation} : distance depuis l'angle gauche (vue de l'extérieur), en m :`, sg.f.sLeft.toFixed(2)); if(v == null) return;
+  else { const v = await ask3(`Coupe verticale ${sg.f.e.orientation}`, sg.f.sLeft.toFixed(2), 'Distance depuis l\'angle gauche, vu de l\'extérieur'); if(v == null) return;
     const x = parseFloat(String(v).replace(',', '.')); if(!isFinite(x)) return; moveVCut(sg.vi, sg.f, sg.f.incR ? x : sg.f.e.L - x); }
 }
 function addHCut(zRel, name){            // zRel : cote par rapport à la base de l'enveloppe (±0.00)
@@ -5414,13 +5438,13 @@ function rlineClick(ev, hit){
   T3.sel = []; complementsChanged(); hint3('Toit divisé. Sélectionnez une partie puis « Ne pas couper ce toit » pour la chauffer jusqu\'au toit (combles partiels). Clic sur la ligne + Suppr : enlever.');
 }
 // ---- plancher des combles posé par la coupe horizontale (sur le toit ou le pignon) : combles partiels à cette cote
-function plafAt(Z){
-  const zr = plafZr(), zs = prompt(`Plancher des combles : cote en m par rapport au ${zeroTxt()} — au-dessus, combles non chauffés (toit en transparence) :`, (Math.round((Z - zr) * 100) / 100).toFixed(2)); if(zs == null) return;
+async function plafAt(Z){
+  const zr = plafZr(), zs = await ask3('Plancher des combles', (Math.round((Z - zr) * 100) / 100).toFixed(2), `Par rapport au ${zeroTxt()}. Au-dessus : non chauffé.`); if(zs == null) return;
   const v = Math.round(parseFloat(String(zs).replace(',', '.')) * 100) / 100; if(!isFinite(v)){ hint3('Cote non valable.'); return; }
   S.extra.combles = 'partiels'; S.extra.plafZ = v; S.extra.plafPer = false; const r = document.querySelector('input[name=combles][value=partiels]'); if(r) r.checked = true; const i = $('c-plafz'); if(i) i.value = v;
   T3.sel = []; complementsChanged(); hint3(`Plancher des combles à ${v >= 0 ? '+' : ''}${v.toFixed(2)} m : au-dessus hors enveloppe. Glissez le plancher pour l'ajuster (Maj : pas de 10 cm).`);
 }
-function cutAt(hit, p, ev){
+async function cutAt(hit, p, ev){
   const res = S.res, o = T3.o, E = hit.point.x + o[0], N = o[1] - hit.point.z, Z = hit.point.y + o[2];
   if(T3.rdiv && p.kind !== 'toit'){ hint3('Diviser le toit : cliquez sur le toit (pour une façade : outil Coupe vert.).'); return; }
   if(p.kind === 'toit'){ if(T3.cutMode === 'v') rlineClick(ev, hit); else plafAt(roofSnap(ev, hit).Z); return; }
@@ -5428,7 +5452,7 @@ function cutAt(hit, p, ev){
     if(p.kind !== 'mur'){ hint3('Coupe horizontale : cliquez sur un mur ou sur le toit.'); return; }
     if(p.edge >= 0 && Z > C.gableBase(res.edges[p.edge]) - 0.05){ plafAt(Z); return; }
     const zr = res.zRefB != null ? res.zRefB : res.tRef, cs = S.extra.cuts || [];
-    const zs = prompt(`Cote de la coupe en m, par rapport au ${zeroTxt()} (toutes les façades) — valeur cliquée, à corriger si besoin :`, (Math.round((Z - zr) * 100) / 100).toFixed(2)); if(zs == null) return;
+    const zs = await ask3('Hauteur de la coupe', (Math.round((Z - zr) * 100) / 100).toFixed(2), `Par rapport au ${zeroTxt()}, sur toutes les façades`); if(zs == null) return;
     const zRel = Math.round(parseFloat(String(zs).replace(',', '.')) * 100) / 100; if(!isFinite(zRel)){ hint3('Cote non valable.'); return; }
     if(!addHCut(zRel, '')){ hint3('Une coupe existe déjà à cette hauteur.'); return; }
     T3.sel = []; complementsChanged(); return;
@@ -5443,7 +5467,7 @@ function cutAt(hit, p, ev){
   if(vs.some((x) => Math.abs(x - s) < 0.1)){ hint3('Une coupe existe déjà à cet endroit.'); return; }
   const incR = e.u[0] * -e.n[1] + e.u[1] * e.n[0] > 0, j = vs.filter((x) => x < s).length; let names = S.extra.names = S.extra.names || {};
   // mesure : distance depuis l'angle gauche (vue de l'extérieur) ; « d 2.40 » = depuis l'angle droit
-  const sL0 = incR ? s : e.L - s, ans = prompt(`Coupe verticale de la façade ${e.orientation} n°${p.edge + 1} (longueur ${fmt(e.L)} m)${snap != null ? ' — accrochée au tableau de fenêtre' : ''}.\nDistance depuis l'angle GAUCHE, vue de l'extérieur (m) — ou « d 2.40 » depuis l'angle droit :`, sL0.toFixed(2));
+  const sL0 = incR ? s : e.L - s, ans = await ask3(`Coupe verticale, façade ${e.orientation} de ${fmt(e.L)} m`, sL0.toFixed(2), `Depuis l'angle gauche, vu de l'extérieur. « d 2.40 » : depuis l'angle droit.${snap != null ? ' Accrochée à une fenêtre.' : ''}`);
   if(ans == null) return; { const m = String(ans).trim().replace(',', '.').match(/^([dg])?\s*(-?\d+(?:\.\d+)?)$/i); if(!m){ hint3('Distance non valable.'); return; }
     const x = parseFloat(m[2]), fromR = m[1] && m[1].toLowerCase() === 'd', sl = fromR ? e.L - x : x; if(!(sl > tol && sl < e.L - tol)){ hint3('Distance hors de la façade (ou trop près d\'un angle).'); return; }
     s = incR ? sl : e.L - sl; }
@@ -5488,24 +5512,24 @@ function roofLineSegs(pis, E, N, dx, dy, tr){
 }
 const v3 = (q) => new THREE.Vector3(q[0] - T3.o[0], q[2] + 0.05 - T3.o[2], -(q[1] - T3.o[1]));
 // saisie de la position : cote (coupe parallèle à l'égout) ou distance depuis l'extrémité gauche du pan (« d x » depuis la droite)
-function roofAsk(pi, k, E, N, Z, dx, dy, title){
+async function roofAsk(pi, k, E, N, Z, dx, dy, title){
   const res = S.res, pan = res.pans[pi], zr = res.zRefB != null ? res.zRefB : res.tRef;
-  if(k === 'h'){ const ans = prompt(`${title} — parallèle à l'égout.\nCote en m par rapport au ${zeroTxt()} (pan de ${fmt(pan.zmin - zr)} à ${fmt(pan.zmax - zr)} m) :`, (Z - zr).toFixed(2)); if(ans == null) return null;
+  if(k === 'h'){ const ans = await ask3(`${title}, parallèle à l'égout`, (Z - zr).toFixed(2), `Par rapport au ${zeroTxt()}, entre ${fmt(pan.zmin - zr)} et ${fmt(pan.zmax - zr)} m`); if(ans == null) return null;
     const zt = parseFloat(String(ans).replace(',', '.')) + zr; if(!isFinite(zt)){ hint3('Cote non valable.'); return null; }
     if(zt <= pan.zmin + 0.05 || zt >= pan.zmax - 0.05){ hint3(`Cote hors du pan (de ${fmt(pan.zmin - zr)} à ${fmt(pan.zmax - zr)} m).`); return null; }
     const a = pan.az * Math.PI / 180, sx = Math.sin(a), sy = Math.cos(a), d = (Z - zt) / Math.tan(pan.tilt * Math.PI / 180); return { E: E + sx * d, N: N + sy * d, Z: zt }; }
   const F = roofFrame(pi, dx, dy), t = E * F.m[0] + N * F.m[1], L = F.t1 - F.t0;
-  const ans = prompt(`${title} — dans le sens de la pente (largeur du pan ${fmt(L)} m).\nDistance depuis l'extrémité GAUCHE du pan, vue d'en bas (m) — ou « d 2.40 » depuis la droite :`, (t - F.t0).toFixed(2)); if(ans == null) return null;
+  const ans = await ask3(`${title}, dans la pente (largeur ${fmt(L)} m)`, (t - F.t0).toFixed(2), 'Depuis l\'extrémité gauche du pan, vu d\'en bas. « d 2.40 » : depuis la droite.'); if(ans == null) return null;
   const mm = String(ans).trim().replace(',', '.').match(/^([dg])?\s*(-?\d+(?:\.\d+)?)$/i); if(!mm){ hint3('Distance non valable.'); return null; }
   const x = parseFloat(mm[2]), tt = mm[1] && mm[1].toLowerCase() === 'd' ? F.t1 - x : F.t0 + x; if(!(tt > F.t0 + 0.1 && tt < F.t1 - 0.1)){ hint3('Distance hors du pan.'); return null; }
   const E2 = E + F.m[0] * (tt - t), N2 = N + F.m[1] * (tt - t), z2 = faceZ(pi, E2, N2); return { E: E2, N: N2, Z: z2 != null ? z2 : Z };
 }
-function roofCutAt(p, E, N, Z){
+async function roofCutAt(p, E, N, Z){
   const res = S.res, pi = p.pan, pan = res.pans[pi], flat = pan.az == null || pan.tilt <= 3; let dx, dy;
   if(!flat){ const a = pan.az * Math.PI / 180, sx = Math.sin(a), sy = Math.cos(a); [dx, dy] = T3.cutMode === 'h' ? [sy, -sx] : [sx, sy]; }
   else { let best = null, bd = Infinity; res.edges.forEach((e) => { const d = Math.abs((E - e.p1[0]) * e.n[0] + (N - e.p1[1]) * e.n[1]); if(d < bd){ bd = d; best = e; } });
     if(!best) return; [dx, dy] = T3.cutMode === 'h' ? best.u : [best.n[0], best.n[1]]; }
-  const k = flat ? 'v' : T3.cutMode, q = roofAsk(pi, k, E, N, Z, dx, dy, `Coupe du ${flat ? 'toit plat' : 'pan ' + C.sector(pan.az)}`); if(!q) return;
+  const k = flat ? 'v' : T3.cutMode, q = await roofAsk(pi, k, E, N, Z, dx, dy, `Coupe du ${flat ? 'toit plat' : 'pan ' + C.sector(pan.az)}`); if(!q) return;
   (S.extra.rcuts = S.extra.rcuts || []).push({ E: +q.E.toFixed(3), N: +q.N.toFixed(3), Z: +q.Z.toFixed(3), dx: +dx.toFixed(4), dy: +dy.toFixed(4), pan: pi });
   T3.sel = []; complementsChanged(); hint3('Toiture coupée — glisser la ligne pour la déplacer, double-clic pour la mesure, Suppr pour l\'enlever.');
 }
@@ -5740,6 +5764,12 @@ function dragEnd(){ const d = T3 && T3.drag; if(!d) return false; T3.drag = null
     const n = T3.cutSegs.filter((x) => x.t === d.t && (d.t === 'h' ? x.ci === d.ci : x.vi === d.vi)).length, c = d.t === 'h' ? S.extra.cuts[d.ci] : null;
     hint3(`${c ? `Coupe horizontale « ${c.name || 'niveau ' + (d.ci + 2)} »` : 'Coupe verticale ' + d.f.e.orientation} : ${n > 1 ? `segment sélectionné — Suppr : supprimer ce segment (les deux cases se réunissent) · Maj + Suppr : toute la ligne` : 'sélectionnée — Suppr pour la supprimer'}${d.t === 'v' ? ` · T : ${S.extra.vcuts[d.vi].roof ? 'détacher de' : 'relier à'} la toiture` : ''} · Échap : désélectionner`); }
   return true; }
+// types courants en un clic ; la liste complète reste disponible pour les cas particuliers
+const tCat = (t) => t === C.OUT ? 'out' : /non.chauff/i.test(t) ? 'nc' : /contre chauff/i.test(t) ? 'ch' : /terr/i.test(t) && !/terrasse/.test(t) ? 'te' : 'ex';
+const qTypes = (k) => [['ex', 'Extérieur'], ['nc', 'Non chauffé'], ['ch', 'Chauffé'], ...(k === 'mur' || k === 'sol' ? [['te', 'Terrain']] : []), ['out', 'Hors enveloppe']];
+function qType(p, c){ if(tCat(p.type) === c) return p.type; if(tCat(p.def) === c) return p.def; const L = C.TYPES[p.kind]; if(c === 'out') return C.OUT;
+  if(c === 'ex' && p.kind !== 'mur' && p.kind !== 'sol'){ const pan = S.res.pans[p.pan]; return pan && pan.az != null && pan.tilt > 3 ? 'Toit en pente' : 'Toit plat / terrasse'; }
+  return L.find((t) => tCat(t) === c) || p.type; }
 function setType(ps, t){
   S.extra.adj = S.extra.adj || {};
   ps.forEach((p) => { if(t === p.def) delete S.extra.adj[p.key]; else S.extra.adj[p.key] = t; });
@@ -5747,14 +5777,13 @@ function setType(ps, t){
 }
 // ---- valeurs thermiques (obligatoires à l'import CECB)
 const TH = () => (S.extra.th = S.extra.th || { line: {}, fen: { b: 1 }, porte: { b: 1, g: 0, fv: 0, fs: 1 }, occ: {} });
+const CBG = [], cbLks = (lk) => lk[0] === '§' ? (CBG[+lk.slice(1)] || []) : [lk];   // « §n » : ligne groupée = toutes ses orientations
+$('cb-lines').addEventListener('click', (e) => { const b = e.target.closest('[data-cbo]'); if(b){ S.cbOpen[b.dataset.cbo] = !S.cbOpen[b.dataset.cbo]; renderCecbTab(); } });
 const thOf = (l) => (TH().line[l.lk] || {});
 const numIn = (v) => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : undefined; };
 $('cb-lines').addEventListener('change', (e) => { const c = e.target.closest('.cp'); if(c){ compSet(c.dataset.lk, c.dataset.k, c.value); return; } const i = e.target.closest('input.th'); if(!i) return;
-  const L = TH().line, o = L[i.dataset.lk] = L[i.dataset.lk] || {}; const v = numIn(i.value); if(v == null) delete o[i.dataset.k]; else o[i.dataset.k] = v; if(i.dataset.k === 'U') delete o.src; if(i.dataset.k === 'b') delete o.bsrc;
-  i.classList.toggle('need', v == null && !(i.dataset.k === 'b' && i.placeholder !== 'b'));
-  const DCl = (cecbData() || {}).lines || [];
-  if(e.target.dataset.k === 'U' && v != null){ const row = DCl.find((x) => x.lk === i.dataset.lk); if(row){ const same = DCl.filter((x) => x.kind === row.kind && x.type === row.type && x.lk !== row.lk && thOf(x).U == null);
-    if(same.length && confirm(`Appliquer U = ${v} aux ${same.length} autre(s) élément(s) « ${row.type} » sans valeur ?`)){ same.forEach((x) => { (L[x.lk] = L[x.lk] || {}).U = v; }); } } }
+  const L = TH().line, v = numIn(i.value), k = i.dataset.k;
+  cbLks(i.dataset.lk).forEach((lk) => { const o = L[lk] = L[lk] || {}; if(v == null) delete o[k]; else o[k] = v; if(k === 'U') delete o.src; if(k === 'b') delete o.bsrc; });
   renderCecbTab();
 });
 function renderThWin(areas){
@@ -5840,24 +5869,33 @@ document.addEventListener('change', (e) => { const tr = e.target.closest && e.ta
 function renderCecbTab(){
   const DC = S.res ? cecbData() : null; if(!DC){ $('cb-check').innerHTML = '<span class="ko">Analysez d\'abord un bâtiment (onglet 1)</span>'; return; }
   const m = cecbMissing(DC), sre = Object.values(S.extra.sre || {}).filter((r) => r && r.s > 0 && (r.statut || 'Chauffé') === 'Chauffé').reduce((s, r) => s + r.s, 0);
-  const it = (ok, txt) => `<span class="${ok ? 'ok' : 'ko'}">${txt}</span>`;
-  $('cb-check').innerHTML = it(!!S.cecbBuf, S.cecbBuf ? 'Fichier CECB chargé' : 'Fichier CECB à choisir') + it(m.aff, 'Type d\'affectation') + it(m.occ, 'Occupation') +
-    it(!m.ub, m.ub ? `${m.ub} valeur(s) U / b` : 'U et b de l\'enveloppe') + it(!m.win, m.win ? `${m.win} valeur(s) fenêtres / portes` : 'Fenêtres et portes') +
-    `<span class="${sre > 0 ? 'ok' : ''}" title="SRE par niveau, ci-dessous">${sre > 0 ? 'SRE ' + fmt(sre) + ' m²' : 'SRE non saisie'}</span>`;
+  const it = (ok, txt, id) => `<span class="${ok ? 'ok' : 'ko'}"${id ? ` data-fix="t-cecb#${id}" style="cursor:pointer"` : ''}>${txt}</span>`;
+  $('cb-check').innerHTML = it(!!S.cecbBuf, S.cecbBuf ? 'Fichier CECB chargé' : 'Fichier CECB à choisir', 'cb-file') + it(m.aff, 'Type d\'affectation', 'cb-aff') + it(m.occ, 'Occupation', 'c-occ') +
+    it(!m.ub, m.ub ? `${m.ub} valeur(s) U / b` : 'U et b de l\'enveloppe', 'cb-lines') + it(!m.win, m.win ? `${m.win} valeur(s) fenêtres / portes` : 'Fenêtres et portes', 'd3-thw') +
+    `<span class="${sre > 0 ? 'ok' : ''}" data-fix="t-cecb#c-sre" style="cursor:pointer">${sre > 0 ? 'SRE ' + fmt(sre) + ' m²' : 'SRE non saisie'}</span>`;
   $('cb-aff').value = TH().aff || ''; renderUcat(); renderUcomp(); try { renderPt(); } catch(ex){ console.warn('ponts thermiques', ex); }
   const rb = (S.meta && S.meta.regbl) || {}, raw = rb.raw || {};
   $('cb-proj').innerHTML = [['Adresse', S.meta && S.meta.label], ['EGID', S.meta && S.meta.egid], ['Parcelle', raw.lparz], ['Année', raw.gbauj || rb.periode], ['Catégorie RegBL', rb.classe], ['Altitude', S.res ? Math.round(S.res.tMean) + ' m' : null]]
     .filter((x) => x[1] != null && x[1] !== '').map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join('');
-  $('cb-lines').tBodies[0].innerHTML = DC.lines.map((l) => { const t = thOf(l), dB = C.defB(l);
-    return `<tr><td class="mono" style="white-space:nowrap">${l.code}</td><td>${esc(l.name)}</td><td class="note">${esc(l.type)}</td><td>${esc(l.orientation)}</td><td class="n">${fmt(l.net)}</td>
+  const uRow = (l, sub) => { const t = thOf(l), dB = C.defB(l);
+    return `<tr${sub ? ' class="sub"' : ''}><td class="mono" style="white-space:nowrap">${l.code}</td><td>${esc(l.name)}</td><td class="note">${esc(l.type)}</td><td>${esc(l.orientation)}</td><td class="n">${fmt(l.net)}</td>
       <td style="white-space:nowrap">${compCell(l, t)}</td>
       <td class="n"><input type="number" step="0.01" min="0" class="th${t.U == null ? ' need' : ''}${t.src ? ' cat' : ''}" data-lk="${esc(l.lk)}" data-k="U" value="${t.U ?? ''}" placeholder="U" aria-label="U ${l.code}"${t.src ? ` title="Catalogue : ${esc(t.src)}"` : ''}></td>
-      <td class="n"><input type="number" step="0.05" min="0" max="1" class="th${t.b == null && dB == null ? ' need' : ''}${t.bsrc ? ' cat' : ''}" data-lk="${esc(l.lk)}" data-k="b" value="${t.b ?? ''}" placeholder="${dB ?? (/terrain|non-chauff/i.test(l.type) && t.U == null ? 'après U' : 'b')}" aria-label="b ${l.code}"${t.bsrc ? ` title="${esc(t.bsrc)}"` : ''}></td></tr>`; }).join('');
+      <td class="n"><input type="number" step="0.05" min="0" max="1" class="th${t.b == null && dB == null ? ' need' : ''}${t.bsrc ? ' cat' : ''}" data-lk="${esc(l.lk)}" data-k="b" value="${t.b ?? ''}" placeholder="${dB ?? (/terrain|non-chauff/i.test(l.type) && t.U == null ? 'après U' : 'b')}" aria-label="b ${l.code}"${t.bsrc ? ` title="${esc(t.bsrc)}"` : ''}></td></tr>`; };
+  // une ligne par type et par nom ; le détail par orientation se déplie
+  const G = new Map(); DC.lines.forEach((l) => { const k = `${l.kind}|${l.type}|${l.zone || ''}`; if(!G.has(k)) G.set(k, []); G.get(k).push(l); }); CBG.length = 0; S.cbOpen = S.cbOpen || {};
+  $('cb-lines').tBodies[0].innerHTML = [...G].map(([gk, L]) => { if(L.length === 1) return uRow(L[0]);
+    const gi = CBG.push(L.map((l) => l.lk)) - 1, T = L.map(thOf), l0 = L[0], open = !!S.cbOpen[gk], all = (q) => T.every((t) => t[q] === T[0][q]), t = {}; ['U', 'b', 'comp', 'ep', 'iso', 'md'].forEach((q) => { if(all(q)) t[q] = T[0][q]; });
+    const nU = T.filter((x) => x.U == null).length, dBs = L.map((l) => C.defB(l)), nB = L.filter((l, i) => T[i].b == null && dBs[i] == null).length, bPh = !all('b') ? 'divers' : dBs[0] != null ? dBs[0] : nU ? 'après U' : 'b', w = l0.orientation ? l0.name.replace(new RegExp(' - ' + l0.orientation + '$'), '') : l0.name;
+    return `<tr class="grp"><td class="mono" style="white-space:nowrap"><button type="button" class="ghost sm" data-cbo="${esc(gk)}" aria-expanded="${open}">${open ? '▾' : '▸'} ${L.length}</button></td><td><b>${esc(w)}</b></td><td class="note">${esc(l0.type)}</td><td class="note">${L.length} orientations</td><td class="n">${fmt(L.reduce((a, l) => a + l.net, 0))}</td>
+      <td style="white-space:nowrap">${compCell(Object.assign({}, l0, { lk: '§' + gi }), t)}</td>
+      <td class="n"><input type="number" step="0.01" min="0" class="th${nU ? ' need' : ''}" data-lk="§${gi}" data-k="U" value="${t.U ?? ''}" placeholder="${all('U') ? 'U' : 'divers'}" aria-label="U ${esc(w)}"></td>
+      <td class="n"><input type="number" step="0.05" min="0" max="1" class="th${nB ? ' need' : ''}" data-lk="§${gi}" data-k="b" value="${t.b ?? ''}" placeholder="${bPh}" aria-label="b ${esc(w)}"></td></tr>` + (open ? L.map((l) => uRow(l, true)).join('') : ''); }).join('');
   const ws = DC.wins.filter((w) => !w.out && w.f.l > 0 && w.f.h > 0), A = { fen: 0, porte: 0 };
   ws.forEach((w) => { const k = w.f.type === 'Porte' ? 'porte' : w.grp ? 'g:' + w.grp : 'fen'; A[k] = (A[k] || 0) + (w.f.nombre || 1) * w.f.l * w.f.h; });
   renderThWin(A);
   renderShade();
-  $('cb-wins').textContent = `${ws.length} ouverture(s) dans l'enveloppe, rattachées à leur élément (Fe-x / Po-x). Les portes se déclarent dans l'onglet 2 (colonne Type de la liste des fenêtres).`;
+  $('cb-wins').textContent = `${ws.length} ouverture(s) dans l'enveloppe, rattachées à leur élément (Fe-x / Po-x). Les portes se déclarent dans l'onglet 3 (colonne Type de la liste des fenêtres).`;
   $('cb-fname').textContent = S.cecbName ? 'Fichier : ' + S.cecbName : '';
   $('bd-cecb').textContent = m.n; renderGuide();
 }
@@ -5926,15 +5964,12 @@ function compTip(t){ const c = COMP.find((x) => x.id === t.comp); if(!c) return 
   return `${c.lab} — ${r.L.map((x) => `${x[0]} ${Math.round(x[1] * 1000) / 10} cm${x[2] ? ' λ ' + x[2] : ' R ' + x[4]}`).join(' | ')}${t.iso > 0 ? ` | isolant ajouté ${t.iso} cm λ 0.035` : ''} → U ${r.U}`; }
 function compApply(o){ const c = COMP.find((x) => x.id === o.comp); if(!c){ delete o.comp; return; } const r = compU(c, o.ep, o.iso, o.ep > 0 ? null : o.md); o.U = r.U;
   o.src = `Composition : ${c.lab}${o.ep > 0 ? `, ép. totale ${o.ep} cm` : ` (ép. type ${Math.round(r.tot * 100)} cm)`}${o.iso > 0 ? `, + ${o.iso} cm isolant` : ''} — U = 1/(Rsi + Σd/λ + Rse) = ${r.U}`; }
-function compSet(lk, k, v){
-  const L = TH().line, o = L[lk] = L[lk] || {};
-  if(k === 'comp'){ delete o.md; delete o.fam; if(v) o.comp = v; else { delete o.comp; delete o.ep; delete o.iso; } }
-  else { const n = numIn(v); if(n == null || n <= 0) delete o[k]; else o[k] = n; }
-  if(o.comp) compApply(o);
-  // même composition proposée pour les autres éléments du même genre sans composition
-  const DCl = (cecbData() || {}).lines || [], row = DCl.find((x) => x.lk === lk);
-  if(k === 'comp' && v && row){ const same = DCl.filter((x) => x.lk !== lk && COMPK(x) === COMPK(row) && x.type === row.type && !(L[x.lk] && L[x.lk].comp));
-    if(same.length && confirm(`Même composition pour les ${same.length} autre(s) élément(s) « ${row.type} » ?`)) same.forEach((x) => { const q = L[x.lk] = L[x.lk] || {}; q.comp = v; if(o.ep) q.ep = o.ep; if(o.iso) q.iso = o.iso; compApply(q); }); }
+function compSet(lk0, k, v){
+  const L = TH().line;
+  cbLks(lk0).forEach((lk) => { const o = L[lk] = L[lk] || {};
+    if(k === 'comp'){ delete o.md; delete o.fam; if(v) o.comp = v; else { delete o.comp; delete o.ep; delete o.iso; } }
+    else { const n = numIn(v); if(n == null || n <= 0) delete o[k]; else o[k] = n; }
+    if(o.comp) compApply(o); });
   renderCecbTab(); undoLater();
 }
 // types simples par groupe : le type + l'année (construction ou rénovation) donnent la composition et l'épaisseur d'isolant de l'époque
@@ -6185,7 +6220,7 @@ function renderWinBox(box, fs){
     <p class="note" style="margin:6px 0 0">Clic : une ouverture · Ctrl (⌘) + clic : ajouter / retirer. U, g… par type : onglet CECB.</p>`;
   const done = (msg) => { wChanged(); build3D(); if(msg) hint3(msg); };
   const pick = (pred) => { T3.sel = (S.extra.fenetres || []).filter(pred).map((f) => 'W|' + f.uid); build3D(); };
-  if($('d3-wty')) $('d3-wty').onchange = (e) => { let v = e.target.value; if(v === '__new'){ v = (prompt('Nouveau type de fenêtre (p. ex. « Bois DV 1985 », « PVC TV 2015 ») :') || '').trim(); if(!v){ renderDecomp(); return; } }
+  if($('d3-wty')) $('d3-wty').onchange = async (e) => { let v = e.target.value; if(v === '__new'){ v = (await ask3('Nouveau type de fenêtre', '', 'Par exemple « Bois DV 1985 » ou « PVC TV 2015 »', '') || '').trim(); if(!v){ renderDecomp(); return; } }
     fs.forEach((f) => { if(f.type === 'Porte') return; if(v === 'Fenêtre') delete f.grp; else f.grp = v; }); done(`${fs.length} ouverture(s) : ${v}`); };
   $('d3-wnm').onchange = (e) => { const v = e.target.value.trim(); fs.forEach((f) => { if(v) f.wname = v; else delete f.wname; }); done(); };
   if($('d3-wsame')) $('d3-wsame').onclick = () => pick((f) => f.typeId === f0.typeId);
@@ -6282,7 +6317,7 @@ function renderWinPanel(){
         return `<div data-wt="${i}" style="display:flex;gap:3px;align-items:center;margin-bottom:3px;font-size:12px${f && t.id === f.typeId ? ';background:rgba(255,179,71,.25);outline:1px solid #ffb347;border-radius:4px' : ''}"><input data-k="id" value="${esc(t.id)}" title="Nom du type" style="width:40px;padding:3px;font-weight:700"><select data-k="kind" style="width:74px;padding:3px">${opt(WKINDS, t.kind)}</select><input type="number" step="0.01" min="0.1" data-k="l" value="${t.l}" title="Largeur m" style="width:56px;padding:3px"><span>×</span><input type="number" step="0.01" min="0.1" data-k="h" value="${t.h}" title="Hauteur m" style="width:56px;padding:3px"><span class="note" title="Fenêtres de ce type" style="min-width:18px;text-align:right">${n}</span><button type="button" class="x" data-wtdel="${i}" title="Supprimer ce type et ses fenêtres">×</button></div>`; }).join('')}</div>
       <p class="note" style="margin:2px 0 0">Les fenêtres posées suivent leur type (dimensions, genre) ; renommer garde le lien.</p></details>
     ${f ? `<div class="note" style="margin-top:6px">Sélection : <select id="w-sel-type" aria-label="Type de la fenêtre sélectionnée">${ts.filter((t) => (t.kind === 'Velux') === !!f.velux).map((t) => `<option value="${esc(t.id)}"${t.id === f.typeId ? ' selected' : ''}>${esc(t.id)} — ${fmt(t.l)} × ${fmt(t.h)}</option>`).join('')}</select> ${esc(f.facade)} <button type="button" class="ghost sm" id="w-del">Supprimer</button></div>` : ''}
-    <p class="note" style="margin:6px 0 0">Clic sur une façade (fenêtre, porte : posée au ±0.00 si proche) ou sur un pan de toit (velux) : poser · glisser une fenêtre : déplacer (alignement automatique sur les autres) · Ctrl + glisser : dupliquer · Suppr : effacer · Ctrl+Z : annuler</p>`;
+    <p class="note dup" style="margin:6px 0 0">Clic sur une façade (fenêtre, porte : posée au ±0.00 si proche) ou sur un pan de toit (velux) : poser · glisser une fenêtre : déplacer (alignement automatique sur les autres) · Ctrl + glisser : dupliquer · Suppr : effacer · Ctrl+Z : annuler</p>`;
   $('w-type').onchange = (e) => { T3.wType = e.target.value; };
   $('w-end').onclick = () => setWinMode(false);
   $('w-nk').onchange = (e) => { T3.wNk = e.target.value; const d = WDEF[T3.wNk]; $('w-nl').placeholder = d[0].toFixed(2); $('w-nh').placeholder = d[1].toFixed(2); };
@@ -6553,8 +6588,8 @@ function nameList(){
   ((T3 && T3.dc && T3.dc.lines) || []).forEach((l) => add(l.zone)); return out;
 }
 const nameSel = (cur, attrs, multi) => `<select ${attrs}>${multi ? '<option value="" selected disabled>— plusieurs —</option>' : ''}<option value="__def"${!multi && !cur ? ' selected' : ''}>(nom par défaut)</option>${nameList().map((n) => `<option${!multi && n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="__new">+ Nouveau nom…</option></select>`;
-function applyName(keys, v){                     // v : nom choisi, '__def' (défaut) ou '__new'
-  if(v === '__new'){ const n = prompt('Nouveau nom (p. ex. « Bardage bois », « Crépi isolé », « Mur sous-sol ») :', ''); if(n == null || !n.trim()) { renderDecomp(); return; } v = n.trim(); }
+async function applyName(keys, v){                     // v : nom choisi, '__def' (défaut) ou '__new'
+  if(v === '__new'){ const n = await ask3('Nouveau nom', '', 'Par exemple « Bardage bois », « Crépi isolé », « Mur sous-sol »', ''); if(n == null || !n.trim()) { renderDecomp(); return; } v = n.trim(); }
   if(v && v !== '__def' && !PAL().some((x) => x.name === v)) PAL().push({ id: uid(), name: v, type: '' });
   const N = S.extra.names = S.extra.names || {}; keys.forEach((k) => { const nk = C.nameKey(k); if(v && v !== '__def') N[nk] = v; else delete N[nk]; }); complementsChanged();
 }
@@ -6645,16 +6680,16 @@ function renderWiz(){
     <div class="seg" role="group" aria-label="Combles"><button type="button" data-cb="chauffés" class="${ex.combles === 'chauffés' ? 'on' : ''}">Chauffés</button><button type="button" data-cb="froids" class="${cold ? 'on' : ''}">Non chauffés</button></div>
     ${cold ? `<label class="fld">Plancher des combles <input type="number" step="0.01" id="wz-pz" value="${per ? '' : pz.toFixed(2)}" placeholder="${per ? 'égout' : ''}"> m
         ${per ? '<span class="note">à l\'égout de chaque toit</span>' : `<button type="button" class="ghost sm" id="wz-pz0" title="Plancher à l'égout de chaque toit (deux toits à des égouts différents : chacun le sien)">à l'égout</button>`}</label>
-      <p class="hint">Au-dessus : hors enveloppe (toit en transparence). On peut aussi glisser le plancher dans la 3D (Maj : 10 cm).</p>
+      <p class="hint dup">Au-dessus : hors enveloppe (toit en transparence). On peut aussi glisser le plancher dans la 3D (Maj : 10 cm).</p>
       <div class="row"><button type="button" class="ghost sm${T3 && T3.plafPick ? ' on' : ''}" id="wz-warm">${T3 && T3.plafPick ? '✓ Terminer' : '✎ Parties chauffées jusqu\'au toit'}</button>
         <button type="button" class="ghost sm${toolCur() === 'roof' ? ' on' : ''}" id="wz-div" title="2 clics sur le toit ; Maj sur le 2e : seulement les pans entre les 2 points">✂ Diviser le toit</button></div>
       <p class="hint">${T3 && T3.plafPick ? 'Cliquez les parties de toit à chauffer jusqu\'au toit (re-clic : de nouveau froides). Le mur pignon contre non chauffé se crée sur la division.' : nOff ? `${nOff} partie${nOff > 1 ? 's' : ''} chauffée${nOff > 1 ? 's' : ''} jusqu'au toit. <a href="#" id="wz-warm0">Tout remettre froid</a>` : 'Pour une partie chauffée jusqu\'au toit : divisez le toit, puis choisissez la partie.'}</p>`
-      : ex.combles === 'chauffés' ? '<p class="hint">Les pans de toit et les pignons sont dans l\'enveloppe.</p>' : '<p class="hint">Choisissez : avec des combles non chauffés, l\'enveloppe passe par le plancher des combles.</p>'}`}
+      : ex.combles === 'chauffés' ? '<p class="hint dup">Les pans de toit et les pignons sont dans l\'enveloppe.</p>' : '<p class="hint dup">Choisissez : avec des combles non chauffés, l\'enveloppe passe par le plancher des combles.</p>'}`}
   </details>
   <details id="wz-ss"${open('ss')}><summary>⬇ Sous-sol <span class="st">${esc(stS)}</span></summary>
     <div class="seg" role="group" aria-label="Sous-sol sous tout le bâtiment"><button type="button" data-ss="aucun" class="${ss === 'aucun' ? 'on' : ''}">Aucun</button><button type="button" data-ss="non chauffé" class="${ss === 'non chauffé' ? 'on' : ''}">Non chauffé</button><button type="button" data-ss="chauffé" class="${ss === 'chauffé' ? 'on' : ''}">Chauffé</button></div>
-    ${ss === 'non chauffé' ? `<label class="fld">Plancher du rez à <input type="number" step="0.01" id="wz-zb" value="${typeof ex.zBase === 'number' ? ex.zBase.toFixed(2) : ''}" placeholder="0.00"> m</label><p class="hint">Sous ce niveau : murs hors enveloppe ; la dalle du rez passe en « contre non chauffé ».</p>`
-      : ss === 'chauffé' ? `<label class="fld">Radier à <input type="number" step="0.01" id="wz-zr" value="${typeof ex.zRadier === 'number' ? ex.zRadier.toFixed(2) : ''}" placeholder="${(Math.round(((S.res.zFloor != null ? S.res.zFloor : zr) - zr) * 100) / 100).toFixed(2)}"> m</label><p class="hint">Murs contre terrain jusqu'au radier ; vide = point bas du terrain.</p>` : ''}
+    ${ss === 'non chauffé' ? `<label class="fld">Plancher du rez à <input type="number" step="0.01" id="wz-zb" value="${typeof ex.zBase === 'number' ? ex.zBase.toFixed(2) : ''}" placeholder="0.00"> m</label><p class="hint dup">Sous ce niveau : murs hors enveloppe ; la dalle du rez passe en « contre non chauffé ».</p>`
+      : ss === 'chauffé' ? `<label class="fld">Radier à <input type="number" step="0.01" id="wz-zr" value="${typeof ex.zRadier === 'number' ? ex.zRadier.toFixed(2) : ''}" placeholder="${(Math.round(((S.res.zFloor != null ? S.res.zFloor : zr) - zr) * 100) / 100).toFixed(2)}"> m</label><p class="hint dup">Murs contre terrain jusqu'au radier ; vide = point bas du terrain.</p>` : ''}
     <div class="sub"><b>Sous-sol sous une partie seulement</b>
       <div class="fld"><label style="display:inline-flex;gap:4px;align-items:center;font-weight:400"><input type="checkbox" id="wz-pch"${S.wizPch === false ? '' : ' checked'}> chauffé</label> radier à <input type="number" step="0.01" id="wz-pz2" value="${(S.wizPz2 != null ? S.wizPz2 : -2.6).toFixed(2)}"> m</div>
       <div class="row"><button type="button" class="ghost sm${T3 && T3.gdraw ? ' on' : ''}" id="wz-ssdraw">${T3 && T3.gdraw ? '✕ Annuler le tracé' : '✎ Tracer au sol dans la 3D'}</button></div>
@@ -6664,11 +6699,11 @@ function renderWiz(){
   </details>
   <details id="wz-vol"${open('vol')}><summary>📦 Volumes ajoutés / creusés <span class="st">${vols.length ? vols.length : 'aucun'}</span></summary>
     <div class="row"><button type="button" class="ghost sm${T3 && T3.ppMode ? ' on' : ''}" id="wz-pp">${T3 && T3.ppMode ? '✓ Terminer' : '⇕ Pousser / tirer une façade'}</button></div>
-    <p class="hint">Glissez un morceau de façade : dehors = extension, dedans = creux (loggia, garage). Au-dessus d'une coupe horizontale : volume en étage. La distance peut se taper.</p>
+    <p class="hint dup">Glissez un morceau de façade : dehors = extension, dedans = creux (loggia, garage). Au-dessus d'une coupe horizontale : volume en étage. La distance peut se taper.</p>
     <div class="sub"><b>Extension de forme libre</b>
-      <div class="fld"><label style="display:inline-flex;gap:4px;align-items:center;font-weight:400"><input type="checkbox" id="wz-xch"${S.wizXch === false ? '' : ' checked'}> chauffée</label> haut <input type="number" step="0.01" id="wz-xz" value="${(S.wizXz != null ? S.wizXz : 3).toFixed(2)}"> m · pente <input type="number" step="1" min="0" max="60" id="wz-xp" style="width:52px" value="${S.wizXp || 0}"> °</div>
+      <div class="fld"><label style="display:inline-flex;gap:4px;align-items:center;font-weight:400"><input type="checkbox" id="wz-xch"${S.wizXch === false ? '' : ' checked'}> chauffée</label> haut <input type="number" step="0.01" id="wz-xz" value="${(S.wizXz != null ? S.wizXz : 3).toFixed(2)}"> m · pente <input type="number" step="1" min="0" max="60" id="wz-xp" style="width:46px" value="${S.wizXp || 0}"> °</div>
       <div class="row"><button type="button" class="ghost sm" id="wz-xdraw">✎ Tracer au sol dans la 3D</button></div>
-      <p class="hint">Débordez un peu sur le bâtiment. Avec une pente, le haut est contre le bâtiment.</p></div>
+      <p class="hint dup">Débordez un peu sur le bâtiment. Avec une pente, le haut est contre le bâtiment.</p></div>
     ${vols.map((x) => x.kind === 'up'
       ? `<div class="fld" data-vol="${x.id}"><span class="mono">V${x.id}</span> étage ${fmt(x.w || 0)} m · <label style="display:inline-flex;gap:3px;align-items:center;font-weight:400"><input type="checkbox" data-k="ch"${x.chauffe ? ' checked' : ''}> chauffé</label> prof. <input type="number" step="0.05" min="0.1" data-k="d" value="${(+x.d).toFixed(2)}"> m · de ${r2s(x.z0 - zr)} à ${r2s(x.z1 - zr)} <button type="button" class="ghost sm" data-k="del" title="Supprimer">✕</button></div>`
       : x.kind === 'int'
@@ -6853,8 +6888,8 @@ const TIPS = [
   ['#cecb-file,label[for=cecb-file],#cb-file', 'Fichier de l\'outil CECB', 'Dans l\'outil CECB, « Générer template excel » pour ce bâtiment, puis choisissez ce fichier ici. Il sera rempli et prêt à réimporter.'],
   // onglets et barre du haut
   ['#tb-res', '1 · Bâtiment', 'Résultat de l\'analyse : surfaces, plan coté et points à vérifier. À contrôler en premier.'],
-  ['#tb-plans', '2 · Plans et fenêtres', 'Saisie des fenêtres et portes, depuis les plans PDF, une photo ou à la main. Le chiffre est le nombre de plans chargés.'],
-  ['#tb-3d', '3 · Enveloppe 3D', 'Le cœur de l\'outil : combles, sous-sol, extensions, type de chaque paroi et fenêtres.'],
+  ['#tb-plans', '3 · Fenêtres et plans', 'Saisie des fenêtres et portes, depuis les plans PDF, une photo ou à la main. Le chiffre est le nombre d\'ouvertures saisies.'],
+  ['#tb-3d', '2 · Enveloppe 3D', 'Le cœur de l\'outil : combles, sous-sol, extensions, type de chaque paroi et fenêtres.'],
   ['#tb-cecb', '4 · CECB', 'SRE, valeurs U et b, ombrage, ponts thermiques, puis export. Le chiffre est le nombre d\'informations encore manquantes.'],
   ['#guide [data-go=dl-x],#dl-x', 'Excel métré', 'Télécharge le métré complet (surfaces, ouvertures, hypothèses) dans le modèle v24.'],
   ['#guide [data-go],#dl-c,#cb-export', 'Export CECB', 'Remplit le fichier de l\'outil CECB : parois, fenêtres, valeurs U et b, ponts thermiques. Les valeurs manquantes sont listées avant l\'export.'],
@@ -6914,11 +6949,15 @@ const TIPS = [
   ['#d3-exp>summary', 'Exporter la 3D', 'Façades colorées en PDF ou modèle pour SketchUp.'],
   ['#d3-pdf', 'Façades en PDF', 'Une page par façade, cotée et à l\'échelle, avec la légende. Utile en annexe du rapport.'],
   ['#d3-dae', 'SketchUp', 'Fichier .dae : dans SketchUp, Fichier › Importer.'],
+  ['#d3-center', 'Recentrer', 'Replace le bâtiment au milieu de la vue.'], ['#d3-nb', 'Voisins', 'Affiche ou masque les bâtiments voisins. Ils comptent toujours pour l\'ombrage.'],
+  ['[data-qt=ex]', 'Contre l\'extérieur', 'Façade, toit ou plancher en contact avec l\'air.'], ['[data-qt=nc]', 'Contre non chauffé', 'Garage, cave, grenier, cage d\'escalier froide.'], ['[data-qt=ch]', 'Contre chauffé', 'Voisin ou local chauffé : pas de déperdition, b = 0.'], ['[data-qt=te]', 'Contre terrain', 'Paroi enterrée ou posée sur le sol. Au-delà de 2 m sous terre, choisissez le type exact dans la liste.'], ['[data-qt=out]', 'Hors enveloppe', 'La paroi sort du calcul et devient transparente.'],
+  ['[data-cbo]', 'Détail par orientation', 'Ouvre une ligne par façade, pour donner des valeurs différentes.'],
+  ['.goto,[data-fix]', 'Y aller', 'Ouvre directement l\'endroit où compléter ce point.'],
   ['#d3-max', 'Plein écran', 'La 3D prend toute la fenêtre. Échap pour revenir.'],
   ['#d3-helpb', 'Aide et raccourcis', 'Toutes les touches et tous les gestes de la souris.', '?'],
   // bulle de sélection
   ['#d3-name,label[for=d3-name]', 'Nom', 'Donnez un nom pour séparer des parois du même type, par exemple « Mur moellon » et « Mur annexe ». Même nom, même type et même orientation = une seule ligne CECB.'],
-  ['#d3-type,label[for=d3-type]', 'Type CECB', 'Ce qu\'il y a de l\'autre côté de la paroi : extérieur, terrain, local non chauffé, chauffé. « Hors enveloppe » la retire du calcul.'],
+  ['#d3-type,#d3-edit .exact>summary', 'Type CECB', 'Ce qu\'il y a de l\'autre côté de la paroi : extérieur, terrain, local non chauffé, chauffé. « Hors enveloppe » la retire du calcul.'],
   ['#d3-line', 'Tout l\'élément', 'Sélectionne tous les morceaux de la même ligne CECB.'],
   ['#d3-all', 'Toute la façade', 'Sélectionne tous les murs de cette orientation, sur la même partie.'],
   ['#d3-zone', 'Même nom', 'Sélectionne tous les murs qui portent ce nom.'],
@@ -7131,7 +7170,7 @@ renderGuide(); renderSSFields();
 /* Enveloppe décomposée (une composante par élément CECB, matériau = type CECB), fenêtres et bâtiments voisins.
    Coordonnées locales en mètres : origine = centre de l'emprise au terrain moyen, X = est, Y = nord, Z = haut. */
 function exportDae(){
-  if(!S.res || !T3){ status('Ouvrez d\'abord l\'onglet 3 Enveloppe 3D.', true); return; }
+  if(!S.res || !T3){ status('Ouvrez d\'abord l\'onglet 2 Enveloppe 3D.', true); return; }
   const prevView = T3.view; if(T3.view !== 'cecb'){ T3.view = 'cecb'; build3D(); }
   const DC = T3.dc, xml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const mats = new Map(), nodes = { env: [], win: [], nb: [] }; let gid = 0;
