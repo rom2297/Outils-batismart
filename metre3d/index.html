@@ -2637,10 +2637,9 @@ body.noscroll{overflow:hidden}
       if (L) { const hit = L.find((v) => norm(v) === n); if (hit) return hit; rep.notes.push(`Type « ${t} » absent de la liste ${sh} de ce fichier CECB : à choisir à la main.`); }
       return String(t).replace(/≤ 2 m|> ?2 m/g, (m) => m.replace(/ m$/, '\u00a0m')); };
     const put = (ws, key, first, last, cols) => {
-      rep.replaced[key] = clearTable(ws, first, 16); let n = 0;
+      rep.replaced[key] = clearTable(ws, first, 16); let n = 0; const over = [];
       lines.filter((x) => x.sheet === ws.__name).forEach((x) => {
-        if (first + n > last) { rep.notes.push(`${ws.__name} : plus de ${last - first + 1} lignes, « ${x.name} » non exportée.`); return; }
-        if (+x.code.split('-')[1] > 10) { rep.notes.push(`${x.code} : l'outil CECB n'accepte que 10 codes par préfixe, « ${x.name} » non exportée.`); return; }
+        if (+x.code.split('-')[1] > 10 || first + n > last) over.push(x.code);   // au-delà de la liste déroulante du modèle : écrit quand même, signalé
         const r = first + n++; set(ws, 'A' + r, x.code); set(ws, 'B' + r, x.name); set(ws, 'C' + r, cecbType(ws.__name, x.type));
         if (cols.o) set(ws, cols.o + r, x.orientation === 'Horiz' ? 'Horiz' : ORI[x.orientation] || '');
         set(ws, cols.a + r, r2(subtract ? x.gross : x.net)); set(ws, cols.n + r, 1);
@@ -2649,6 +2648,7 @@ body.noscroll{overflow:hidden}
         if (b != null) set(ws, cols.b + r, b); else miss.push(`${x.code} b`);
       });
       rep.written[key] = n;
+      if (over.length) rep.notes.push(`${ws.__name} : ${over.join(', ')} dépasse(nt) les 10 codes ou les lignes prévus par le modèle CECB. Exporté quand même : contrôlez ces lignes après l'import.`);
     };
     put(M, 'murs', 11, 24, { o: 'D', a: 'F', n: 'I', U: 'G', b: 'H' });
     put(T, 'toits', 11, 24, { o: 'D', a: 'F', n: 'I', U: 'G', b: 'H' });
@@ -2961,9 +2961,9 @@ function planSVG(forExport){
   const b=S.b, res=S.res, fp=b.footprint;
   let mnx=Infinity,mny=Infinity,mxx=-Infinity,mxy=-Infinity;
   fp.forEach(p=>{mnx=Math.min(mnx,p[0]);mny=Math.min(mny,p[1]);mxx=Math.max(mxx,p[0]);mxy=Math.max(mxy,p[1]);});
-  const pad=7; mnx-=pad; mny-=pad; mxx+=pad; mxy+=pad;
+  const pad=Math.max(7, Math.max(mxx-mnx,mxy-mny)*0.16); mnx-=pad; mny-=pad; mxx+=pad; mxy+=pad;
   // tracé de l'emprise : vue centrée sur l'adresse (±30 m), le volume d'origine pouvant couvrir tout un îlot
-  if(!forExport && S.empMode){ const R0=Math.min(30, Math.max(mxx-mnx,mxy-mny)/2); mnx=S.sel.E-R0; mxx=S.sel.E+R0; mny=S.sel.N-R0; mxy=S.sel.N+R0; }
+  if(!forExport && S.empMode && !S.empAdd){ const R0=Math.min(30, Math.max(mxx-mnx,mxy-mny)/2); mnx=S.sel.E-R0; mxx=S.sel.E+R0; mny=S.sel.N-R0; mxy=S.sel.N+R0; }
   const W=mxx-mnx, H=mxy-mny, tx=(x)=>(x-mnx), ty=(y)=>(mxy-y);
   const poly=(r)=>r.map(p=>`${tx(p[0]).toFixed(2)},${ty(p[1]).toFixed(2)}`).join(' ');
   const fs = Math.max(W,H)/36;
@@ -2987,12 +2987,22 @@ function planSVG(forExport){
   res.edges.forEach(e=>{
     const c = forExport ? (colEx[e.orientation]||'#7a4eb8') : ocol(e.orientation);
     s+=`<line x1="${tx(e.p1[0]).toFixed(2)}" y1="${ty(e.p1[1]).toFixed(2)}" x2="${tx(e.p2[0]).toFixed(2)}" y2="${ty(e.p2[1]).toFixed(2)}" stroke="${c}" stroke-width="${(fs*0.35).toFixed(2)}" stroke-linecap="round"/>`;
-    if(e.L>1.2 && !(S.empMode && !forExport)){
-      const mx=(e.p1[0]+e.p2[0])/2+e.n[0]*fs*2.1, my=(e.p1[1]+e.p2[1])/2+e.n[1]*fs*2.1;
-      const fill = forExport?'fill="#16201c"':'';
-      s+=`<text x="${tx(mx).toFixed(2)}" y="${ty(my).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" ${fill}><tspan x="${tx(mx).toFixed(2)}" dy="-0.4em" font-weight="500">${e.orientation} ${fmt(e.L)} m</tspan><tspan x="${tx(mx).toFixed(2)}" dy="1.2em">${fmt(e.area,1)} m²</tspan></text>`;
-    }
   });
+  // cotes : les plus longues façades d'abord ; chaque étiquette s'écarte de la façade jusqu'à ne plus rien toucher
+  if(!(S.empMode && !forExport)){
+    const f2=fs*0.9, AB={'Nord':'N','Nord-Est':'NE','Est':'E','Sud-Est':'SE','Sud':'S','Sud-Ouest':'SO','Ouest':'O','Nord-Ouest':'NO'}, done=[[W-fs*3.2,0,W,fs*6],[0,H-fs*3,fs+6,H]];
+    const segs=res.edges.map(e=>[tx(e.p1[0]),ty(e.p1[1]),tx(e.p2[0]),ty(e.p2[1])]);
+    const inBox=(b,x,y)=>x>b[0]&&x<b[2]&&y>b[1]&&y<b[3], ov=(b,c)=>Math.max(0,Math.min(b[2],c[2])-Math.max(b[0],c[0]))*Math.max(0,Math.min(b[3],c[3])-Math.max(b[1],c[1]));
+    const hits=(b)=>segs.reduce((n,q)=>{ for(let i=0;i<=24;i++) if(inBox(b,q[0]+(q[2]-q[0])*i/24,q[1]+(q[3]-q[1])*i/24)) return n+1; return n; },0);
+    res.edges.filter(e=>e.L>1.2).sort((a,c)=>c.L-a.L).forEach(e=>{
+      const t1=`${AB[e.orientation]||e.orientation} ${fmt(e.L)} m`, t2=`${fmt(e.area,1)} m²`, hw=Math.max(t1.length,t2.length)*f2*0.31+f2*0.15, hh=f2*1.2, nx0=e.n[0], ny0=-e.n[1], mx=tx((e.p1[0]+e.p2[0])/2), my=ty((e.p1[1]+e.p2[1])/2), ux=e.u[0], uy=-e.u[1];
+      const d0=hw*Math.abs(nx0)+hh*Math.abs(ny0)+fs*0.35; let best=null;
+      for(const k of [0,0.8,1.6,2.5,3.5,5,6.5,8,10]) for(const l of [0,0.2,-0.2,0.38,-0.38]){ const x=mx+nx0*(d0+k*fs)+ux*l*e.L, y=my+ny0*(d0+k*fs)+uy*l*e.L, b=[x-hw,y-hh,x+hw,y+hh];
+        const out=Math.max(0,-b[0])+Math.max(0,b[2]-W)+Math.max(0,-b[1])+Math.max(0,b[3]-H), c=done.reduce((a,q)=>a+ov(b,q),0)*50/(fs*fs)+hits(b)*30+out*100/fs+k+Math.abs(l)*2; if(!best||c<best.c) best={c,x,y,b,k,l}; }
+      done.push(best.b); const {x,y}=best, ink0=forExport?'#16201c':'var(--ink)';
+      if(best.k>0.9){ const ax0=mx+ux*best.l*e.L, ay0=my+uy*best.l*e.L, L0=Math.hypot(x-ax0,y-ay0)||1, r=Math.max(0,1-d0/L0); s+=`<line x1="${ax0.toFixed(2)}" y1="${ay0.toFixed(2)}" x2="${(ax0+(x-ax0)*r).toFixed(2)}" y2="${(ay0+(y-ay0)*r).toFixed(2)}" stroke="${ink0}" stroke-width="${(fs*0.06).toFixed(3)}" opacity="0.55"/>`; }
+      s+=`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${f2.toFixed(2)}" text-anchor="middle" ${forExport?'fill="#16201c"':''}><tspan x="${x.toFixed(2)}" dy="-0.2em" font-weight="500">${t1}</tspan><tspan x="${x.toFixed(2)}" dy="1.15em">${t2}</tspan></text>`;
+    }); }
   const ax=tx(S.sel.E), ay=ty(S.sel.N), k=fs*0.6;
   s+=`<path d="M${ax-k} ${ay}h${2*k}M${ax} ${ay-k}v${2*k}" stroke="${forExport?'#16201c':'var(--ink)'}" stroke-width="${(fs*0.12).toFixed(2)}"/>`;
   const nx=W-fs*2, ny=fs*1.2, ink=forExport?'#16201c':'var(--ink)';
@@ -6475,7 +6485,7 @@ async function exportFacadesPDF(){
     rr.setSize(pw, ph, false); rr.render(sc, cam); const img = rr.domElement.toDataURL('image/png');
     doc.addPage('a4', 'landscape'); head(`Façade ${o.ori}`);
     // place pour les cotes : 2 chaînes en bas, hauteur à gauche, niveaux à droite
-    const den = [50, 100, 200, 250, 500, 1000, 2000].find((d) => (Wm + 2 * mg) * 1000 / d <= 160 && (Hm + 2 * mg) * 1000 / d <= 125) || 2000, mm = 1000 / den;
+    const den = [50, 100, 200, 250, 300, 400, 500, 1000, 2000].find((d) => (Wm + 2 * mg) * 1000 / d <= 160 && (Hm + 2 * mg) * 1000 / d <= 125) || 2000, mm = 1000 / den;
     const iw = (Wm + 2 * mg) * mm, ih = (Hm + 2 * mg) * mm, x0 = 30 + (160 - iw) / 2, y0 = 30 + (128 - ih) / 2;
     doc.addImage(img, 'PNG', x0, y0, iw, ih);
     const X = (u) => x0 + (u - u0 + mg) * mm, Y = (v) => y0 + (v1 + mg - v) * mm;
@@ -6489,7 +6499,8 @@ async function exportFacadesPDF(){
     const face = TRI.filter((t) => Math.abs(t.n.dot(dir)) > 0.6 && Math.abs(t.n.y) < 0.3);
     doc.setDrawColor(60); doc.setTextColor(40);
     // chaîne : angles et décrochements de la façade, puis hors tout
-    const brk = uniq(face.flatMap((t) => t.p.filter((q) => q.y < v0 + 0.6).map((q) => q.dot(right))), 0.25);   // angles au pied de la façade if(brk[0] - u0 > 0.25) brk.unshift(u0); if(u1 - brk[brk.length - 1] > 0.25) brk.push(u1);
+    const uE = (q) => (q[0] - T3.o[0]) * right.x - (q[1] - T3.o[1]) * right.z, brk = uniq(res.edges.filter((e) => e.orientation === o.ori && e.L > 0.3).flatMap((e) => [uE(e.p1), uE(e.p2)]), 0.25);   // angles au pied de la façade
+    if(brk[0] - u0 > 0.25) brk.unshift(u0); if(u1 - brk[brk.length - 1] > 0.25) brk.push(u1);
     const yb = Y(v0) + 6; if(brk.length > 2) hdim(brk, yb, 7); hdim([u0, u1], yb + (brk.length > 2 ? 5 : 0), 8);
     // hauteur hors tout à gauche, niveaux (±0.00) à droite
     vdim([v0, v1], X(u0) - 6, 8);
@@ -6498,6 +6509,10 @@ async function exportFacadesPDF(){
     const lv = uniq([v0, v1, edgeTop(u0), edgeTop(u1), ...(zr != null && zr - zo > v0 && zr - zo < v1 ? [zr - zo] : [])].filter(isFinite), 0.12), xl = X(u1) + 5;
     doc.setFontSize(7.5); lv.forEach((v) => { const y = Y(v); doc.setDrawColor(150); doc.setLineDashPattern([0.8, 0.8], 0); doc.line(X(u1) + 0.8, y, xl, y); doc.setLineDashPattern([], 0); doc.setDrawColor(60);
       doc.triangle(xl, y, xl + 1.4, y - 1.6, xl - 1.4, y - 1.6, 'S'); const r = zr != null ? rel(v) : v + zo, t = zr != null ? (Math.abs(r) < 0.005 ? '±0.00' : (r > 0 ? '+' : '') + fmt(r, 2)) : fmt(r, 2); txt(t, xl + 2.2, y - 0.6); });
+    // volumes en étage et creux de cette façade : largeur, hauteur et profondeur
+    exList().filter((x) => (x.kind === 'up' || x.kind === 'int') && x.n && x.n[0] * nx + x.n[1] * ny > 0.7).forEach((x) => { const us = [x.A, x.B].map(uE).sort((a2, c) => a2 - c), b0 = x.z0 - zo, b1 = x.z1 - zo;
+      doc.setDrawColor(150, 60, 20); doc.setTextColor(150, 60, 20); doc.setLineWidth(0.3); doc.rect(X(us[0]), Y(b1), (us[1] - us[0]) * mm, (b1 - b0) * mm, 'S'); doc.setLineWidth(0.2); { const y = Y(b0) + 3.4; doc.line(X(us[0]), y, X(us[1]), y); us.forEach((u) => tick(X(u), y)); doc.setFontSize(6); txt(fmt(Math.hypot(x.B[0] - x.A[0], x.B[1] - x.A[1]), 2), (X(us[0]) + X(us[1])) / 2, y - 0.9, { align: 'center' }); } vdim([b0, b1], X(us[1]) - 1.2, 6);
+      doc.setFontSize(6); txt(`${x.kind === 'up' ? 'V' : 'C'}${x.id} ${x.kind === 'up' ? 'en saillie' : 'en retrait'} de ${fmt(x.d, 2)} m`, X(us[0]) + 1.2, Y(b1) + 2.6); });
     // fenêtres : largeur au-dessus, hauteur à côté, repère du type
     const fw = WIN.filter((w) => w.fac === o.ori && Math.abs(w.n.dot(dir)) > 0.5);
     fw.forEach((w) => { const us = w.p.map((q) => q.dot(right)), vs = w.p.map((q) => q.y), a0 = Math.min(...us), a1 = Math.max(...us), b0 = Math.min(...vs), b1 = Math.max(...vs);
@@ -6607,6 +6622,8 @@ async function exApplyIn(geom, msg){
     ww.forEach((w, f) => { if(!w) return; if(f.posw){ f.posw.k = null; return; } const n = winWorld(f); if(!n || Math.hypot(n.E - w.E, n.N - w.N, n.Z - w.Z) > 0.1) f.posw = w; });   // la fenêtre reste où elle était, même si la façade a changé de repère
     winBack(); complementsChanged(); }
   else winBack();
+  const ps = window.cecbData().pieces, orph = (S.extra.fenetres || []).filter((f) => f.posw && f.posw.k == null && !poswPiece(S.res, ps, f.posw));   // fenêtres d'un mur qui n'existe plus
+  if(orph.length){ S.extra.fenetres = S.extra.fenetres.filter((f) => !orph.includes(f)); wChanged(); msg = `${msg || ''} ${orph.length} fenêtre(s) retirée(s) : leur mur n'existe plus (Ctrl+Z pour annuler).`; }
   undoLater(); renderWiz(); if(msg) status(msg + (lost ? ' Attention : un type choisi à la main n\'a pas retrouvé sa paroi, contrôlez la 3D.' : ''));
 }
 // ============================================================ assistants Combles / Sous-sol (panneau à droite de la 3D)
@@ -6661,9 +6678,7 @@ function renderWiz(){
   ['cb', 'ss', 'vol'].forEach((k) => { const d = $('wz-' + k); if(d) d.ontoggle = () => { S.wizOpen[k] = d.open; }; });
   if($('wz-pp')) $('wz-pp').onclick = () => useTool('pp');
   box.querySelectorAll('[data-vol]').forEach((row) => { const x = (S.extra.extru || []).find((q) => q.id === +row.dataset.vol); if(!x) return; const fr = x.kind === 'ext' ? x.fr : x;
-    const chg = async (fn, geom, msg) => { const a = volOff(x); fn(); const del = !S.extra.extru.includes(x); if(fr) volWins(fr, a, del ? 0 : volOff(x)); await exApply(geom, msg);
-      const ps = window.cecbData().pieces, orph = (S.extra.fenetres || []).filter((f) => f.posw && f.posw.k == null && !poswPiece(S.res, ps, f.posw));   // fenêtres d'un mur qui n'existe plus
-      if(orph.length){ S.extra.fenetres = S.extra.fenetres.filter((f) => !orph.includes(f)); wChanged(); status(`${msg} ${orph.length} fenêtre(s) retirée(s) : leur mur n'existe plus (Ctrl+Z pour annuler).`); } };
+    const chg = async (fn, geom, msg) => { const a = volOff(x); fn(); const del = !S.extra.extru.includes(x); if(fr) volWins(fr, a, del ? 0 : volOff(x)); await exApply(geom, msg); };
     row.querySelectorAll('[data-k]').forEach((el) => { const k = el.dataset.k;
       if(k === 'del') el.onclick = () => chg(() => { S.extra.extru = S.extra.extru.filter((q) => q !== x); }, x.kind === 'ext' && x.chauffe, `Volume ${x.id} supprimé.`);
       else el.onchange = () => { if(k === 'ch'){ chg(() => { x.chauffe = el.checked; }, x.kind === 'ext', `Volume ${x.id} : ${x.chauffe ? 'non chauffé' : 'chauffé'}.`); return; }
@@ -7194,18 +7209,16 @@ window.wireSplit = function(R){
     sp.lines.push({ a: pts[0], b: pts[1] }); S.extra.split = sp;
     const test = C.splitBuilding(root, sp.lines, sp.keep);
     if(!test){ sp.lines.pop(); msg.textContent = 'Coupe impossible : la ligne ne traverse pas le bâtiment du côté de la croix.'; return; }
-    status(`Séparation : emprise ${fmt(root.fpArea)} → ${fmt(test.kept.fpArea)} m². Recalcul…`);
-    S.extra.adj = {}; S.extra.names = {}; T3 && (T3.sel = []);
-    analyseBuilding(root, S.whyOrig, S.manualOrig).catch((ex) => status('Calcul : ' + ex.message, true));
+    exApply(true, `Séparation : emprise ${fmt(root.fpArea)} → ${fmt(test.kept.fpArea)} m².`);
   }, true);
-  if(un) un.onclick = () => { S.extra.split = null; S.extra.adj = {}; S.extra.names = {}; S.empMode = false; analyseBuilding(S.bOrig, S.whyOrig, S.manualOrig).catch((ex) => status('Calcul : ' + ex.message, true)); };
+  if(un) un.onclick = () => { S.extra.split = null; S.empMode = false; exApply(true, 'Séparation annulée.'); };
   const cad = $('cad-on'); if(cad) cad.onchange = () => { S.cadastre = cad.checked; render(); };
   // ---- tracé de l'emprise (polygone) : le bâtiment est isolé dans un volume 3D qui couvre tout l'îlot
   const eg = $('emp-go'); if(!eg) return;
   eg.onclick = () => { eg.blur(); S.empMode = !(S.empMode && !S.empAdd); S.empAdd = false; S.empPts = []; if(S.empMode){ S.splitMode = false; if(S.cadastre == null) S.cadastre = true; } render(); };
-  const kn = $('keep-nubs'); if(kn) kn.onchange = () => { S.extra.keepNubs = kn.checked; S.extra.adj = {}; S.extra.names = {}; analyseBuilding(S.bOrig, S.whyOrig, S.manualOrig).catch((ex) => status('Calcul : ' + ex.message, true)); };
+  const kn = $('keep-nubs'); if(kn) kn.onchange = () => { S.extra.keepNubs = kn.checked; exApply(true, kn.checked ? 'Petits appendices gardés.' : 'Petits appendices supprimés.'); };
   const ea = $('emp-add'); if(ea) ea.onclick = () => { ea.blur(); S.empMode = !(S.empMode && S.empAdd); S.empAdd = S.empMode; S.empPts = []; if(S.empMode){ S.splitMode = false; if(S.cadastre == null) S.cadastre = true; } render(); };
-  const eu = $('emp-add-undo'); if(eu) eu.onclick = () => { S.extra.extend = null; S.extra.adj = {}; S.extra.names = {}; analyseBuilding(S.bOrig, S.whyOrig, S.manualOrig).catch((ex) => status('Calcul : ' + ex.message, true)); };
+  const eu = $('emp-add-undo'); if(eu) eu.onclick = () => { S.extra.extend = null; exApply(true, 'Emprise d\'origine rétablie.'); };
   if(!S.empMode) return;
   svg.style.cursor = 'crosshair';
   const root = S.bOrig, x0 = +svg.dataset.x0, y1 = +svg.dataset.y1, ns = 'http://www.w3.org/2000/svg', k = +svg.viewBox.baseVal.width / 140;
@@ -7233,16 +7246,14 @@ window.wireSplit = function(R){
       const poly = ep.map((q) => [q[0], q[1]]);
       const test = C.extendBuilding(S.b, poly, S.roofs);
       if(!test){ msg.textContent = 'Zone ajoutée vide : tracez une zone qui sort de l\'emprise actuelle.'; S.empPts = []; redraw(); return; }
-      S.extra.extend = { uuid: root.props.UUID, polys: [...prev, poly] }; S.empMode = false; S.empAdd = false; S.empPts = []; S.extra.adj = {}; S.extra.names = {}; T3 && (T3.sel = []);
-      status(`Emprise complétée : +${fmt(test.extended.add)} m² au sol. Recalcul…`);
-      analyseBuilding(root, S.whyOrig, S.manualOrig).catch((ex) => status('Calcul : ' + ex.message, true)); return;
+      S.extra.extend = { uuid: root.props.UUID, polys: [...prev, poly] }; S.empMode = false; S.empAdd = false; S.empPts = [];
+      exApply(true, `Emprise complétée : +${fmt(test.extended.add)} m² au sol.`); return;
     }
     const sp = { uuid: root.props.UUID, keep: [S.sel.E, S.sel.N], poly: ep.map((q) => [q[0], q[1]]) };
     const test = C.splitBuildingPoly(root, sp.poly, sp.keep);
     if(!test){ msg.textContent = 'Emprise vide : elle ne recouvre pas le volume 3D. Recommencez.'; S.empPts = []; redraw(); return; }
-    S.extra.split = sp; S.empMode = false; S.empPts = []; S.extra.adj = {}; S.extra.names = {}; T3 && (T3.sel = []);
-    status(`Emprise tracée : volume ${fmt(root.fpArea)} → ${fmt(test.kept.fpArea)} m² au sol, ${test.kept.splitLines.length} mur(s) mitoyen(s) créé(s). Recalcul…`);
-    analyseBuilding(root, S.whyOrig, S.manualOrig).catch((ex) => status('Calcul : ' + ex.message, true));
+    S.extra.split = sp; S.empMode = false; S.empPts = [];
+    exApply(true, `Emprise tracée : volume ${fmt(root.fpArea)} → ${fmt(test.kept.fpArea)} m² au sol, ${test.kept.splitLines.length} mur(s) mitoyen(s) créé(s).`);
   };
   if(S.empAdd) msg.innerHTML = '<b>Fermer un retrait</b> : cliquez les 2 angles de part et d\'autre, puis <b>Entrée</b>. <b>Ajouter une zone</b> : cliquez ses angles (en débordant un peu sur le bâtiment), recliquez le 1er point ou Entrée. Accrochage aux angles · <b>Retour arrière</b> · <b>Échap</b>.'; else
   msg.innerHTML = 'Cliquez les angles du bâtiment sur le plan (accrochage aux angles du modèle 3D, cercle plein). Recliquez le 1er point ou <b>Entrée</b> pour fermer · <b>Retour arrière</b> : annuler le dernier point · <b>Échap</b> : abandonner.';
