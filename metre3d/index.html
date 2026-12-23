@@ -343,6 +343,7 @@ body.noscroll{overflow:hidden}
         <button type="button" class="tool" data-view="cecb" aria-pressed="true">Décomposition CECB</button>
         <button type="button" class="tool" data-view="ori" aria-pressed="false">Orientations</button>
         <button type="button" class="tool" id="d3-hcut" aria-pressed="false" title="Clic sur une façade : coupe à cette hauteur sur toutes les façades (le pignon reste entier). Glisser une coupe pour la déplacer.">✂ Coupe horizontale</button>
+        <button type="button" class="tool" id="d3-pp" aria-pressed="false" title="Cliquez-glissez un morceau de façade : vers l'extérieur = extension, vers l'intérieur = creux (loggia, garage, passage couvert)">⇕ Pousser / tirer</button>
         <button type="button" class="tool" id="d3-meas" aria-pressed="false" title="Mesurette : cliquez 2 points sur le bâtiment (accroche aux angles). Distance, longueur en plan et dénivelé. Échap : effacer">📏 Mesurer</button>
         <button type="button" class="tool" id="d3-vcut" aria-pressed="false" title="Clic sur une façade : coupe verticale de cette façade seulement (accroche aux angles et aux tableaux de fenêtres)">✂ Coupe verticale</button>
         <label class="note" style="display:inline-flex;gap:4px;align-items:center" title="En posant une coupe verticale : la poser aussi sur la façade d'en face, au même alignement, et couper la toiture et les planchers entre les deux"><input type="checkbox" id="d3-vpair" checked> en face + toiture</label>
@@ -1283,7 +1284,7 @@ body.noscroll{overflow:hidden}
         faces.push(earFirst(R.map((p) => [p[0], p[1], zf(p[0], p[1])])), earFirst(R.slice().reverse().map((p) => [p[0], p[1], zB])));
       });
     });
-    if (!geo && !ghosts.length && !ssParts.length) return null;
+    if (!geo && !ghosts.length && !ssParts.length && !items.some((it) => it.kind === 'int')) return null;
     const kept = Object.assign({}, b0, { __root: b0.__root || b0, extru: { ghosts, ssParts, zB, zDeep: isFinite(zDeep) ? zDeep : null, items } });
     if (geo) { Object.assign(kept, { faces, walls: [], __repairChecked: true }); delete kept.__bottom; delete kept.fpOther; computeFootprint(kept); }
     return kept.footprint ? kept : null;
@@ -2237,6 +2238,29 @@ body.noscroll{overflow:hidden}
         const key = `M|l${k}`, def = 'Contre non chauffé (non iso. e/o non étanch. à l\'air)', o2 = sector(azimuth(nv[0] * sg, nv[1] * sg)), name = nm(key);
         P.push({ key, kind: 'mur', edge: -1, band: 'ressaut', ter: 'hs', orientation: o2, plane: { poly: [[ring]], o: [l.A[0], l.A[1]], t: u }, area: A, def, type: adj[key] || def, zone: name, custom: !!name,
           label: `Mur de séparation avec la partie hors enveloppe (${fmt(Ln)} m)` }); }); }
+    // intrusions (volume creusé depuis une façade : loggia, garage, passage couvert) : la façade recule de d sur [A,B] entre z0 et z1
+    ((res.extru && res.extru.items) || []).filter((it) => it.kind === 'int' && it.A && it.B && it.d > 0.05 && it.z1 > it.z0 + 0.05).forEach((it) => {
+      const i = res.edges.findIndex((e) => segDist(it.A[0], it.A[1], e.p1[0], e.p1[1], e.p2[0], e.p2[1]) < 0.06 && segDist(it.B[0], it.B[1], e.p1[0], e.p1[1], e.p2[0], e.p2[1]) < 0.06); if (i < 0) return;
+      const e = res.edges[i], sA = (it.A[0] - e.p1[0]) * e.u[0] + (it.A[1] - e.p1[1]) * e.u[1], sB = (it.B[0] - e.p1[0]) * e.u[0] + (it.B[1] - e.p1[1]) * e.u[1], s0 = Math.max(0, Math.min(sA, sB)), s1 = Math.min(e.L, Math.max(sA, sB)), L = s1 - s0, d = it.d, z0 = it.z0, z1 = it.z1; if (L < 0.1) return;
+      const reg = [[[s0, z0], [s1, z0], [s1, z1], [s0, z1], [s0, z0]]];
+      P.filter((p) => p.kind === 'mur' && p.edge === i && p.poly).forEach((p) => { let r; try { r = PC.difference(p.poly, reg); } catch (err) { return; } p.poly = r; p.area = mpArea(r); });
+      for (let k = P.length - 1; k >= 0; k--) if (P[k].kind === 'mur' && P[k].edge === i && P[k].poly && P[k].area < 0.05) P.splice(k, 1);
+      const pt = (s, dd) => [e.p1[0] + e.u[0] * s - e.n[0] * dd, e.p1[1] + e.u[1] * s - e.n[1] * dd], H = z1 - z0, kb = `M|i${it.id}`;
+      const wall = (key, o, t, w, ori, lab) => { const def = 'Mur extérieur', name = nm(key); P.push({ key, kind: 'mur', edge: -1, band: 'ressaut', ter: 'hs', orientation: ori, plane: { poly: [[[[0, z0], [w, z0], [w, z1], [0, z1], [0, z0]]]], o, t }, area: w * H, def, type: adj[key] || def, zone: name, custom: !!name, label: lab }); };
+      wall(kb + '|f', pt(s0, d), e.u, L, e.orientation, `Mur ${e.orientation} au fond du volume creusé ${it.id} (loggia, garage, passage)`);
+      const oA = sector(azimuth(e.u[0], e.u[1])), oB = sector(azimuth(-e.u[0], -e.u[1]));
+      wall(kb + '|a', pt(s0, 0), [-e.n[0], -e.n[1]], d, oA, `Mur ${oA} sur le côté du volume creusé ${it.id}`);
+      wall(kb + '|b', pt(s1, 0), [-e.n[0], -e.n[1]], d, oB, `Mur ${oB} sur le côté du volume creusé ${it.id}`);
+      const rect = [pt(s0, 0), pt(s1, 0), pt(s1, d), pt(s0, d)], A2 = L * d, base = res.zFloor != null ? res.zFloor : Math.min(...res.edges.map((x) => isFinite(x.zbot) ? x.zbot : Infinity));
+      const topAt = Math.max(...rect.map((q) => { let z = -Infinity; res.pans.forEach((pp) => (pp.faces || []).forEach((f) => { if (!pointInRing(q[0], q[1], f)) return; const pl = planeZ(f); if (pl) z = Math.max(z, pl.z(q[0], q[1])); })); return z; }));
+      if (!(z1 >= topAt - 0.05)) { const key = kb + '|p', def = 'Contre extérieur', name = nm(key);   // dessus du creux : plancher chauffé au-dessus de l'extérieur
+        P.push({ key, kind: 'sol', orientation: 'Horiz', area: A2, z: z1, poly2d: [rect], def, type: adj[key] || def, zone: name, custom: !!name, label: `Plancher au-dessus du volume creusé ${it.id} (sur l'extérieur)` }); }
+      if (z0 > base + 0.3) { const key = kb + '|t', def = 'Toit plat / terrasse', name = nm(key);   // fond du creux en étage : terrasse sur local chauffé
+        P.push({ key, kind: 'toit', orientation: 'Horiz', area: A2, rpolys: [{ mp: [[[...rect, rect[0]]]], n: [0, 0, 1], p0: [rect[0][0], rect[0][1], z0] }], def, type: adj[key] || def, zone: name, custom: !!name, label: `Sol du volume creusé ${it.id} (terrasse / loggia sur local chauffé)` }); }
+      else P.filter((q) => q.kind === 'sol' && /^S\|0/.test(q.key)).forEach((q) => {   // creux au rez : le sol chauffé recule aussi
+        const fpR = res.edges.map((x) => x.p1), bse = q.mp2d || (q.poly2d ? [q.poly2d.map((r) => [...r, r[0]])] : [[[...fpR, fpR[0]]]]); let dd; try { dd = PC.difference(bse, [[[...rect, rect[0]]]]); } catch (err) { return; }
+        const dA = mpArea(bse) - mpArea(dd); if (dA < 0.01) return; q.area = Math.max(0, q.area - dA); q.mp2d = dd; delete q.poly2d; });
+    });
     // extensions non chauffées : partie de façade couverte par l'extension = « contre non chauffé » (morceau à part)
     ((res.extru && res.extru.items) || []).filter((it) => it.kind === 'ext' && !it.chauffe).forEach((it) => {
       const fpR = res.edges.map((e) => e.p1), zf = extZ(it, fpR);
@@ -4487,10 +4511,10 @@ function init3D(){
   const lg = $('d3-legend');                     // légende à côté de la vue 3D
   T3 = { r, sc, cam, ctl, lg, group: null, b: null, view: 'cecb', sel: [], render(){ r.render(sc, cam); } };
   ctl.addEventListener('change', () => T3.render());
-  let down = null; r.domElement.addEventListener('pointerdown', (e) => { down = (!T3.gdraw && !T3.plafPick && (wDragStart(e) || plafDragStart(e) || dragStart(e))) ? null : [e.clientX, e.clientY]; }, true);
-  r.domElement.addEventListener('pointermove', (e) => { if(gdMove(e)) return; if(!wDragMove(e) && !plafDragMove(e)) dragMove(e); });
+  let down = null; r.domElement.addEventListener('pointerdown', (e) => { down = (!T3.gdraw && !T3.plafPick && (ppStart(e) || (!T3.ppMode && (wDragStart(e) || plafDragStart(e) || dragStart(e))))) ? null : [e.clientX, e.clientY]; }, true);
+  r.domElement.addEventListener('pointermove', (e) => { if(gdMove(e) || ppMove(e)) return; if(!wDragMove(e) && !plafDragMove(e)) dragMove(e); });
   r.domElement.addEventListener('dblclick', (e) => cutDbl(e));
-  r.domElement.addEventListener('pointerup', (e) => { if(wDragEnd()){ down = null; return; } if(plafDragEnd(e)){ down = null; return; } if(dragEnd()){ down = null; return; } if(down && e.button === 0 && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) pick3D(e); down = null; });
+  r.domElement.addEventListener('pointerup', (e) => { if(ppEnd()){ down = null; return; } if(T3.ppMode){ down = null; return; } if(wDragEnd()){ down = null; return; } if(plafDragEnd(e)){ down = null; return; } if(dragEnd()){ down = null; return; } if(down && e.button === 0 && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) pick3D(e); down = null; });
   if(window.ResizeObserver) new ResizeObserver(() => resize3D()).observe(el);
 }
 function restart3D(){
@@ -6455,7 +6479,7 @@ function renderExtru(){
   const box = $('ex-plan'); if(!box) return; exForm();
   $('ex-go').setAttribute('aria-pressed', EX.on ? 'true' : 'false'); $('ex-go').textContent = EX.on ? '✕ Arrêter le tracé' : '✎ Tracer l\'emprise';
   if(!S.res || !S.b){ box.innerHTML = '<p class="note">Analysez d\'abord un bâtiment (onglet 1).</p>'; $('ex-list').innerHTML = ''; return; }
-  const b = S.b, fp = b.footprint, items = exList();
+  const b = S.b, fp = b.footprint, items = exList().filter((x) => x.poly);
   let mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
   [fp, ...items.map((x) => x.poly)].forEach((r) => r.forEach((p) => { mnx = Math.min(mnx, p[0]); mny = Math.min(mny, p[1]); mxx = Math.max(mxx, p[0]); mxy = Math.max(mxy, p[1]); }));
   const pad = Math.max(10, (mxx - mnx) * 0.35); mnx -= pad; mny -= pad; mxx += pad; mxy += pad;
@@ -6538,7 +6562,8 @@ function renderWiz(){
   const pz = typeof ex.plafZ === 'number' && ex.combles === 'partiels' && !per ? ex.plafZ : ea != null ? Math.round((ea - zr) * 100) / 100 : null;
   const eaveRel = ea != null ? Math.round((ea - zr) * 100) / 100 : null;
   const nOff = (ex.plafOff || []).length + (ex.plafOffK || []).length, ss = ex.soussol || '', parts = exList().filter((x) => x.kind === 'ss');
-  const open = (k) => (S.wizOpen = S.wizOpen || { cb: true, ss: true })[k] ? ' open' : '';
+  const open = (k) => (S.wizOpen = S.wizOpen || { cb: true, ss: true, vol: true })[k] ? ' open' : '';
+  const vols = exList().filter((x) => x.kind === 'ext' || x.kind === 'int');
   const stC = ea == null ? 'toit plat' : !ex.combles ? 'à choisir' : cold ? (per ? 'froids · plancher à l\'égout' : `froids · plancher ${r2s(pz)}`) : 'chauffés';
   const stS = !ss && !parts.length ? 'à choisir' : (ss === 'aucun' ? 'aucun' : ss || '') + (parts.length ? `${ss ? ' + ' : ''}${parts.length} partie${parts.length > 1 ? 's' : ''}` : '');
   box.innerHTML = `<details id="wz-cb"${open('cb')}><summary>🏠 Combles <span class="st">${esc(stC)}</span></summary>
@@ -6562,8 +6587,21 @@ function renderWiz(){
       ${parts.map((x) => `<div class="fld" data-ssp="${x.id}"><span class="mono">S${x.id}</span> ${fmt(x.A || 0)} m² · <label style="display:inline-flex;gap:3px;align-items:center;font-weight:400"><input type="checkbox" data-k="ch"${x.chauffe ? ' checked' : ''}> chauffé</label> radier <input type="number" step="0.01" data-k="z" value="${(x.zf - zr).toFixed(2)}"> m <button type="button" class="ghost sm" data-k="del" title="Supprimer">✕</button></div>`).join('')}
     </div>
     <p class="hint">Cotes en m par rapport au ±0.00 (${esc(zeroTxt())}).</p>
+  </details>
+  <details id="wz-vol"${open('vol')}><summary>📦 Volumes ajoutés / creusés <span class="st">${vols.length ? vols.length : 'aucun'}</span></summary>
+    <div class="row"><button type="button" class="ghost sm${T3 && T3.ppMode ? ' on' : ''}" id="wz-pp">${T3 && T3.ppMode ? '✓ Terminer' : '⇕ Pousser / tirer une façade'}</button></div>
+    <p class="hint">Cliquez-glissez un morceau de façade : vers l'extérieur = extension (jusqu'en haut du morceau), vers l'intérieur = creux (loggia, garage, passage couvert). Délimitez d'abord la surface avec les coupes horizontales / verticales. Accroche aux alignements du bâtiment, Maj : 10 cm.</p>
+    ${vols.map((x) => x.kind === 'int'
+      ? `<div class="fld" data-vol="${x.id}"><span class="mono">C${x.id}</span> creux ${fmt(x.w || 0)} m · prof. <input type="number" step="0.05" min="0.1" data-k="d" value="${(+x.d).toFixed(2)}"> m · de ${r2s(x.z0 - zr)} à ${r2s(x.z1 - zr)} <button type="button" class="ghost sm" data-k="del" title="Supprimer">✕</button></div>`
+      : `<div class="fld" data-vol="${x.id}"><span class="mono">E${x.id}</span> extension ${fmt(x.A || 0)} m² · <label style="display:inline-flex;gap:3px;align-items:center;font-weight:400"><input type="checkbox" data-k="ch"${x.chauffe ? ' checked' : ''}> chauffée</label> haut <input type="number" step="0.01" data-k="zt" value="${(x.zt - zr).toFixed(2)}"> m <button type="button" class="ghost sm" data-k="del" title="Supprimer">✕</button></div>`).join('')}
   </details>`;
-  ['cb', 'ss'].forEach((k) => { const d = $('wz-' + k); if(d) d.ontoggle = () => { S.wizOpen[k] = d.open; }; });
+  ['cb', 'ss', 'vol'].forEach((k) => { const d = $('wz-' + k); if(d) d.ontoggle = () => { S.wizOpen[k] = d.open; }; });
+  if($('wz-pp')) $('wz-pp').onclick = () => ppMode();
+  box.querySelectorAll('[data-vol]').forEach((row) => { const x = (S.extra.extru || []).find((q) => q.id === +row.dataset.vol); if(!x) return;
+    row.querySelectorAll('[data-k]').forEach((el) => { const k = el.dataset.k;
+      if(k === 'del') el.onclick = () => { S.extra.extru = S.extra.extru.filter((q) => q !== x); exApply(x.kind === 'ext' && x.chauffe, `Volume ${x.id} supprimé.`); };
+      else el.onchange = () => { if(k === 'ch'){ x.chauffe = el.checked; exApply(true, `Extension ${x.id} : ${x.chauffe ? 'chauffée' : 'non chauffée'}.`); return; }
+        const v = num(el.value); if(v == null) return; if(k === 'd') x.d = Math.max(0.1, v); if(k === 'zt') x.zt = plafZr() + v; exApply(false, `Volume ${x.id} modifié.`); }; }); });
   const apply = () => complementsChanged();
   box.querySelectorAll('[data-cb]').forEach((b) => b.onclick = () => { if(b.dataset.cb === 'chauffés'){ S.extra.combles = 'chauffés'; if(T3) T3.plafPick = false; } else { S.extra.combles = 'partiels'; if(typeof S.extra.plafZ !== 'number') S.extra.plafPer = true; } apply(); });   // non chauffés = plancher des combles à l'égout de chaque toit
   const num = (v) => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? Math.round(x * 100) / 100 : null; };
@@ -6627,6 +6665,51 @@ function gdFinish(){ const g = T3 && T3.gdraw; if(!g) return; if(g.pts.length < 
 document.addEventListener('keydown', (e) => { if(!T3 || $('t-3d').hidden || /INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
   if(T3.gdraw){ if(e.key === 'Enter'){ e.preventDefault(); gdFinish(); } else if(e.key === 'Backspace'){ e.preventDefault(); T3.gdraw.pts.pop(); gdDraw(null); } else if(e.key === 'Escape'){ e.preventDefault(); gdCancel(); } return; }
   if(T3.plafPick && e.key === 'Escape'){ T3.plafPick = false; T3.r.domElement.style.cursor = ''; hint3(''); renderWiz(); } }, true);
+// ============================================================ pousser / tirer une façade (extension / creux)
+function ppMode(on){ if(!T3) return; T3.ppMode = on == null ? !T3.ppMode : on;
+  if(T3.ppMode){ if(T3.cutMode) setCutMode(T3.cutMode); if(T3.measMode) measMode(false); if(T3.gdraw) gdCancel(); T3.plafPick = false; }
+  $('d3-pp').setAttribute('aria-pressed', T3.ppMode ? 'true' : 'false'); T3.r.domElement.style.cursor = T3.ppMode ? 'grab' : '';
+  hint3(T3.ppMode ? 'Pousser / tirer : cliquez-glissez une façade. Vers l\'extérieur = extension, vers l\'intérieur = creux (loggia, garage, passage). La surface tirée = le morceau cliqué : délimitez-le d\'abord avec les coupes. Échap : terminer' : ''); renderWiz(); }
+function ppPiece(ev){ const r = T3.r.domElement.getBoundingClientRect(), v = new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, T3.cam);
+  const h = rc.intersectObjects(T3.pick || [], false).find((x) => { const p = T3.dc && T3.dc.byKey.get(x.object.userData.key); return p && p.type !== C.OUT; }); if(!h) return null;
+  const p = T3.dc.byKey.get(h.object.userData.key); if(!p || p.kind !== 'mur' || !(p.edge >= 0) || !p.poly || p.band === 'pignon') return { bad: true };
+  let s0 = Infinity, s1 = -Infinity, z0 = Infinity, z1 = -Infinity; p.poly.forEach((pg) => pg[0].forEach(([s, z]) => { s0 = Math.min(s0, s); s1 = Math.max(s1, s); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }));
+  return { p, e: S.res.edges[p.edge], s0: Math.max(0, s0), s1: Math.min(S.res.edges[p.edge].L, s1), z0, z1, hit: h.point.clone(), rc }; }
+function ppStart(ev){ if(!T3 || !T3.ppMode || ev.button !== 0) return false; const q = ppPiece(ev); if(!q) return false;
+  if(q.bad){ hint3('Pousser / tirer : cliquez un morceau de façade (pas un pignon ni un toit).'); return true; }
+  T3.pp = Object.assign(q, { d: 0, nW: new THREE.Vector3(q.e.n[0], 0, -q.e.n[1]).normalize() }); T3.ctl.enabled = false; T3.r.domElement.style.cursor = 'grabbing'; return true; }
+function ppMove(ev){ const d = T3 && T3.pp; if(!d) return false;
+  const r = T3.r.domElement.getBoundingClientRect(), v = new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, T3.cam);
+  // point de la droite (hit + t·n) le plus proche du rayon de la souris
+  const p1 = d.hit, d1 = d.nW, p2 = rc.ray.origin, d2 = rc.ray.direction, w0 = p1.clone().sub(p2), a = d1.dot(d1), b = d1.dot(d2), c = d2.dot(d2), dd = d1.dot(w0), e2 = d2.dot(w0), den = a * c - b * b;
+  let t = Math.abs(den) < 1e-9 ? 0 : (b * e2 - c * dd) / den;
+  // accroche : alignement sur les angles du bâtiment et des voisins (dans l'axe de la façade), sinon pas de 5 cm (Maj : 10 cm)
+  const e = d.e, al = []; [S.b.footprint, ...((S.blds || []).filter((x) => x !== S.b && x !== S.bOrig).map((x) => x.footprint))].forEach((fp) => (fp || []).forEach((q) => al.push((q[0] - e.p1[0]) * e.n[0] + (q[1] - e.p1[1]) * e.n[1])));
+  const tol = Math.max(0.1, snapTolM(d.hit) * 0.8); let sn = null, bd = tol; if(!ev.shiftKey) al.forEach((x) => { if(Math.abs(x) > 0.05 && Math.abs(x - t) < bd){ bd = Math.abs(x - t); sn = x; } });
+  d.d = sn != null ? Math.round(sn * 100) / 100 : Math.round(t / (ev.shiftKey ? 0.1 : 0.05)) * (ev.shiftKey ? 0.1 : 0.05); d.snapped = sn != null;
+  ppPreview(); const L = d.s1 - d.s0;
+  hint3(Math.abs(d.d) < 0.1 ? 'Glissez vers l\'extérieur (extension) ou vers l\'intérieur (creux)…'
+    : d.d > 0 ? `Extension : ${fmt(L)} × ${fmt(d.d)} m, hauteur jusqu'à ${fmt(d.z1 - plafZr(), 2)} m${d.snapped ? ' (aligné)' : ''} — relâchez pour créer`
+    : `Creux : ${fmt(L)} × ${fmt(-d.d)} m, de ${fmt(d.z0 - plafZr(), 2)} à ${fmt(d.z1 - plafZr(), 2)} m${d.snapped ? ' (aligné)' : ''} — relâchez pour créer`); return true; }
+function ppPreview(){ const d = T3.pp; if(T3.ppGhost){ T3.sc.remove(T3.ppGhost); T3.ppGhost = null; } if(!d || Math.abs(d.d) < 0.1){ T3.render(); return; }
+  const e = d.e, o = T3.o, base = S.res.zFloor != null ? S.res.zFloor : d.z0, zA = d.d > 0 ? Math.min(base, d.z0) : d.z0, zB = d.z1;
+  const P = (s, k, z) => new THREE.Vector3(e.p1[0] + e.u[0] * s + e.n[0] * k - o[0], z - o[2], -(e.p1[1] + e.u[1] * s + e.n[1] * k - o[1]));
+  const k0 = 0, k1 = d.d, c = [P(d.s0, k0, zA), P(d.s1, k0, zA), P(d.s1, k1, zA), P(d.s0, k1, zA), P(d.s0, k0, zB), P(d.s1, k0, zB), P(d.s1, k1, zB), P(d.s0, k1, zB)];
+  const g = new THREE.BufferGeometry().setFromPoints([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0].map((i) => c[i]));
+  const grp = new THREE.Group(); grp.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: d.d > 0 ? 0xe8590c : 0x1c7ed6, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })));
+  grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ visible: false })));
+  T3.ppGhost = grp; T3.sc.add(grp); T3.render(); }
+function ppEnd(){ const d = T3 && T3.pp; if(!d) return false; T3.pp = null; T3.ctl.enabled = true; T3.r.domElement.style.cursor = T3.ppMode ? 'grab' : ''; if(T3.ppGhost){ T3.sc.remove(T3.ppGhost); T3.ppGhost = null; T3.render(); }
+  if(Math.abs(d.d) < 0.1){ return true; }
+  const e = d.e, pt = (s, k) => [+(e.p1[0] + e.u[0] * s + e.n[0] * k).toFixed(3), +(e.p1[1] + e.u[1] * s + e.n[1] * k).toFixed(3)], id = Math.max(0, ...(S.extra.extru || []).map((x) => x.id || 0)) + 1, L = d.s1 - d.s0;
+  let it, msg;
+  if(d.d > 0){ it = { id, uuid: S.bOrig.props.UUID, kind: 'ext', chauffe: true, pente: 0, zt: +d.z1.toFixed(3), poly: [pt(d.s0, -0.3), pt(d.s1, -0.3), pt(d.s1, d.d), pt(d.s0, d.d)], A: +(L * d.d).toFixed(2), src: 'pp', w: +L.toFixed(2), dp: d.d };
+    msg = `Extension ${id} : ${fmt(L)} × ${fmt(d.d)} m (chauffée — modifiable dans le panneau « Volumes »).`; }
+  else { it = { id, uuid: S.bOrig.props.UUID, kind: 'int', A: pt(d.s0, 0), B: pt(d.s1, 0), d: +(-d.d).toFixed(2), z0: +d.z0.toFixed(3), z1: +d.z1.toFixed(3), w: +L.toFixed(2) };
+    msg = `Creux ${id} : ${fmt(L)} × ${fmt(-d.d)} m (loggia / garage / passage) — façade reculée, murs de côté et plancher sur l'extérieur créés.`; }
+  (S.extra.extru = S.extra.extru || []).push(it); exApply(it.kind === 'ext', msg); return true; }
+$('d3-pp').onclick = () => ppMode();
+document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && T3 && T3.ppMode && !$('t-3d').hidden){ if(T3.pp){ T3.pp = null; T3.ctl.enabled = true; ppPreview(); } else ppMode(false); } });
 const ANALYSIS_KEYS = ['extru', 'split', 'extend', 'keepNubs', 'corrL', 'z00', 'zBase', 'zRadier', 'groundLine', 'groundZ'];
 function undoCommit(){
   if(UNDO.busy) return; let st; try{ st = undoState(); }catch(ex){ return; }
