@@ -1949,8 +1949,20 @@ body.noscroll{overflow:hidden}
     const zCut = res.zCut, big = 1e4, combNC = extra.combles === 'non chauffés', ss = extra.soussol;
     // combles partiels : faux-plafond horizontal à la cote Hc (saisie / ±0.00, sinon égout le plus haut) ; chaud dessous, froid dessus
     const zr0 = res.zRefB != null ? res.zRefB : res.tRef, combP = extra.combles === 'partiels' && pitched.length > 0;
-    const Hc = combP ? (isFinite(extra.plafZ) ? zr0 + extra.plafZ : Math.max(...pitched.map((p) => p.zmin))) : null;
+    // plafPer : plancher des combles à l'égout de chaque toit (toits voisins regroupés) — deux toits à des égouts différents ont chacun le leur
+    const plafPer = combP && extra.plafPer === true;
+    let HcOf = null, eavMin = null;
+    if (plafPer) { const pa = res.pans, par = pa.map((_, i) => i), find = (i) => par[i] === i ? i : (par[i] = find(par[i])), V = pa.map((p) => (p.faces || []).flat());
+      for (let i = 0; i < pa.length; i++) for (let j = i + 1; j < pa.length; j++) { if (find(i) === find(j)) continue;
+        if (V[i].some((a) => V[j].some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.15 && Math.abs(a[2] - b[2]) < 0.3))) par[find(i)] = find(j); }
+      const ev = {}, evAll = {}; pa.forEach((p, i) => { if (p.az == null || p.tilt <= 3 || !isFinite(p.zmin)) return; const r = find(i); evAll[r] = Math.min(evAll[r] ?? Infinity, p.zmin); if ((p.A || 0) > 2) ev[r] = Math.min(ev[r] ?? Infinity, p.zmin); });
+      HcOf = (i) => { if (i == null || i < 0) return eavMin; const r = find(i); return ev[r] ?? evAll[r] ?? eavMin; };
+      const vals = Object.values(ev).length ? Object.values(ev) : Object.values(evAll); eavMin = vals.length ? Math.min(...vals) : null; }
+    const Hc = combP ? (plafPer && eavMin != null ? eavMin : isFinite(extra.plafZ) ? zr0 + extra.plafZ : Math.max(...pitched.map((p) => p.zmin))) : null;
+    if (!HcOf) HcOf = () => Hc;
     if (combP) res.plafHc = Hc;
+    const panTop = (x, y, zAbove) => { let best = -1, bz = zAbove != null ? Infinity : -Infinity; res.pans.forEach((pp, i) => (pp.faces || []).forEach((f) => { if (!pointInRing(x, y, f)) return; const pl = planeZ(f), z = pl ? pl.z(x, y) : null; if (z == null) return;
+        if (zAbove != null ? (z > zAbove && z < bz) : z > bz) { bz = z; best = i; } })); return best; };
     // combles partiels : toits exclus du faux-plafond (p. ex. aile plus basse, entièrement chauffée)
     const plafOff = new Set(combP ? (extra.plafOff || []) : []), plafOffK = new Set(combP ? (extra.plafOffK || []) : []);
     const RS = res.pans.map((p, i) => roofSplit(res, extra, i));
@@ -2025,17 +2037,18 @@ body.noscroll{overflow:hidden}
             : e.split ? (band === 'pignon' && (combNC || combP) ? OUT : 'Contre chauffé')
             : band === 'pignon' ? (combNC || combP ? OUT : 'Mur extérieur') : (ter === 'hs' ? 'Mur extérieur' : terT);
           const key = `M|${i}|${band}|${ter}` + (zone != null ? `|z${zone}` : '') + (vj != null ? `|v${vj}` : '') + (g ? '|g' : '');
-          if (combP && (plafOff.size || plafOffK.size) && band === 'pignon' && def === OUT) {   // sous un toit non coupé par le faux-plafond : mur chauffé
+          if (combP && (plafOff.size || plafOffK.size || plafPer) && band === 'pignon' && def === OUT) {   // sous un toit non coupé, ou sous un toit à l'égout plus haut : mur chauffé jusqu'à son plancher des combles
             let s0 = Infinity, s1 = -Infinity; poly.forEach((pg) => pg[0].forEach(([sv]) => { s0 = Math.min(s0, sv); s1 = Math.max(s1, sv); }));
             const iv = []; const N = Math.max(2, Math.ceil((s1 - s0) / 0.25));
-            for (let k = 0; k < N; k++) { const sa = s0 + (s1 - s0) * k / N, sb = s0 + (s1 - s0) * (k + 1) / N, sm = (sa + sb) / 2, x = e.p1[0] + e.u[0] * sm - e.n[0] * 0.3, y = e.p1[1] + e.u[1] * sm - e.n[1] * 0.3, w = warmAt(x, y) === true;
-              if (w) { if (iv.length && Math.abs(iv[iv.length - 1][1] - sa) < 1e-6) iv[iv.length - 1][1] = sb; else iv.push([sa, sb]); } }
-            if (iv.length) { let warm = []; try { warm = PC.intersection(poly, PC.union(...iv.map(([a, b]) => [[[a - 0.01, -big], [b + 0.01, -big], [b + 0.01, big], [a - 0.01, big], [a - 0.01, -big]]]))); } catch (err) { warm = []; }
+            for (let k = 0; k < N; k++) { const sa = s0 + (s1 - s0) * k / N, sb = s0 + (s1 - s0) * (k + 1) / N, sm = (sa + sb) / 2, x = e.p1[0] + e.u[0] * sm - e.n[0] * 0.3, y = e.p1[1] + e.u[1] * sm - e.n[1] * 0.3;
+              const H = warmAt(x, y) === true ? big : plafPer ? HcOf(panTop(x, y)) : Hc; if (!(H > Hc + 0.01)) continue;
+              if (iv.length && Math.abs(iv[iv.length - 1][1] - sa) < 1e-6 && Math.abs(iv[iv.length - 1][2] - H) < 1e-3) iv[iv.length - 1][1] = sb; else iv.push([sa, sb, H]); }
+            if (iv.length) { let warm = []; try { warm = PC.intersection(poly, PC.union(...iv.map(([a, b, H]) => [[[a - 0.01, -big], [b + 0.01, -big], [b + 0.01, H], [a - 0.01, H], [a - 0.01, -big]]]))); } catch (err) { warm = []; }
               const Aw = mpArea(warm);
               if (Aw > 0.05) { const kw = key + '|w', dw = e.split ? 'Contre chauffé' : 'Mur extérieur', nw = nm(kw);
                 P.push({ key: kw, kind: 'mur', edge: i, band, ter, orientation: e.orientation, poly: warm, area: Aw, depth, def: dw, type: adj[kw] || dw, zone: nw, custom: !!nw, vpart: vj,
                   label: `Mur ${e.orientation} n°${i + 1} — sous un toit sans faux-plafond (chauffé)` });
-                let cold = []; try { cold = PC.difference(poly, warm); } catch (err) { cold = []; } const Ac = mpArea(cold); if (Ac < 0.05) return; poly.length = 0; poly.push(...cold); A = Ac; } } }
+                let cold = []; try { cold = PC.difference(poly, warm); } catch (err) { cold = []; } const Ac = mpArea(cold); let cz0 = Infinity, cz1 = -Infinity; cold.forEach((pg) => pg[0].forEach(([, z]) => { cz0 = Math.min(cz0, z); cz1 = Math.max(cz1, z); })); if (Ac < 0.05 || cz1 - cz0 < 0.06) return; poly.length = 0; poly.push(...cold); A = Ac; } } }
           const zz = zone != null ? zoneName(zone) : null, [vn, vU] = vj != null && !vAll ? vName(vj) : [null, false];
           const zn = [zz, vn].filter(Boolean).join(' – ') || null, name = nm(key, zn);
           P.push({ key, kind: 'mur', edge: i, band, ter, orientation: e.orientation, poly, area: A, depth, def, type: adj[key] || def, zone: name, custom: !!(name && (name !== zn || vU)), vpart: vj,
@@ -2054,7 +2067,10 @@ body.noscroll{overflow:hidden}
         const nx = w.t[1], ny = -w.t[0];
         for (const sg of [1, -1]) { const x = w.o[0] + w.t[0] * sm + nx * sg * 0.4, y = w.o[1] + w.t[1] * sm + ny * sg * 0.4;
           if (warmAt(x, y, zm) === true) { warmW = true; break; } } }
-      const def =  w.split ? 'Contre chauffé' : under ? (res.tRef - (res.zDeep != null ? res.zDeep : wTop) > 2 ? 'Contre terrain >2 m' : 'Contre terrain ≤ 2 m') : warmW ? 'Mur extérieur' : (combNC && w.roof) || (combP && w.roof && wz >= Hc - 0.05) ? OUT : 'Mur extérieur';
+      let Hw = Hc;   // plancher des combles du toit qui couvre le volume derrière ce mur
+      if (plafPer && w.poly && w.o && w.t) { let sm = 0, zm = 0, nn = 0; w.poly.forEach((pg) => pg[0].forEach(([sv, z]) => { sm += sv; zm += z; nn++; })); sm /= nn; zm /= nn; const nx = w.t[1], ny = -w.t[0];
+        const hs = [1, -1].map((sg) => panTop(w.o[0] + w.t[0] * sm + nx * sg * 0.4, w.o[1] + w.t[1] * sm + ny * sg * 0.4, zm)).filter((i) => i >= 0).map(HcOf).filter((v) => v != null); if (hs.length) Hw = Math.max(...hs); }
+      const def =  w.split ? 'Contre chauffé' : under ? (res.tRef - (res.zDeep != null ? res.zDeep : wTop) > 2 ? 'Contre terrain >2 m' : 'Contre terrain ≤ 2 m') : warmW ? 'Mur extérieur' : (combNC && w.roof) || (combP && w.roof && wz >= Hw - 0.05) ? OUT : 'Mur extérieur';
       const def0 = def;
       // coupes horizontales : murs en retrait découpés comme les façades ; murs dans la toiture d'un seul morceau (comme le pignon)
       let parts = [[`L|${k}`, w, w.area, null]];
@@ -2065,7 +2081,7 @@ body.noscroll{overflow:hidden}
             if (A >= 0.05) parts.push([`L|${k}|z${j}`, Object.assign({}, w, { poly: q, area: A }), A, j]); } } }
       // combles partiels : mur en retrait coupé à la cote du faux-plafond, la partie au-dessus est hors enveloppe (combles froids)
       if (combP && def !== OUT && !warmW) { const np = []; parts.forEach(([key, pw, A, zk]) => { if (!pw.poly || !pw.poly.length) { np.push([key, pw, A, zk]); return; }
-          let lo = [], hi = []; try { lo = PC.intersection(pw.poly, [[[-big, -big], [big, -big], [big, Hc], [-big, Hc], [-big, -big]]]); hi = PC.difference(pw.poly, [[[-big, -big], [big, -big], [big, Hc], [-big, Hc], [-big, -big]]]); } catch (e) { np.push([key, pw, A, zk]); return; }
+          let lo = [], hi = []; try { lo = PC.intersection(pw.poly, [[[-big, -big], [big, -big], [big, Hw], [-big, Hw], [-big, -big]]]); hi = PC.difference(pw.poly, [[[-big, -big], [big, -big], [big, Hw], [-big, Hw], [-big, -big]]]); } catch (e) { np.push([key, pw, A, zk]); return; }
           const al = mpArea(lo), ah = mpArea(hi); if (al >= 0.02) np.push([key, Object.assign({}, pw, { poly: lo, area: al }), al, zk]); if (ah >= 0.02) np.push([key + '|h', Object.assign({}, pw, { poly: hi, area: ah }), ah, zk, true]); });
         parts = np; }
       parts.forEach(([key, pw, A, zk, cold]) => { const zn = zk != null ? zoneName(zk) : null, name = nm(key, zn), def = cold ? OUT : def0;
@@ -2074,7 +2090,7 @@ body.noscroll{overflow:hidden}
           : w.low ? `Mur ${w.orientation} en retrait depuis le terrain (entrée, loggia, cour, étage décalé)` : `Mur ${w.orientation} en retrait / au-dessus d'une partie basse`) }); });
     });
     const hiAll = [];                                                       // combles partiels : parties de toit au-dessus du faux-plafond (en plan)
-    const hSplit = (polys) => { const lo = { area: 0, polys: [] }, hi = { area: 0, polys: [] };
+    const hSplit = (polys, Hc) => { const lo = { area: 0, polys: [] }, hi = { area: 0, polys: [] };
       polys.forEach(({ mp, n, p0 }) => { const cosT = Math.abs(n[2]) / Math.hypot(...n); if (cosT < 0.05) return;
         // z(x,y) ≤ Hc  ⇔  −(n0 x + n1 y)/n2 ≤ Hc − p0z − (n0 x0 + n1 y0)/n2 : demi-plan en plan
         const a = -n[0] / n[2], b2 = -n[1] / n[2], c = Hc - p0[2] - (n[0] * p0[0] + n[1] * p0[1]) / n[2], m = Math.hypot(a, b2);
@@ -2085,7 +2101,7 @@ body.noscroll{overflow:hidden}
           const hl = [[[px + tx * B, py + ty * B], [px - tx * B, py - ty * B], [px - tx * B - ux * B, py - ty * B - uy * B], [px + tx * B - ux * B, py + ty * B - uy * B], [px + tx * B, py + ty * B]]];
           try { qlo = PC.intersection(mp, hl); qhi = PC.difference(mp, hl); } catch (e) { qlo = mp; qhi = []; } }
         if (qlo.length && mpArea(qlo) > 1e-4) { lo.area += mpArea(qlo) / cosT; lo.polys.push({ mp: qlo, n, p0 }); }
-        if (qhi.length && mpArea(qhi) > 1e-4) { hi.area += mpArea(qhi) / cosT; hi.polys.push({ mp: qhi, n, p0 }); hiAll.push(qhi); } });
+        if (qhi.length && mpArea(qhi) > 1e-4) { hi.area += mpArea(qhi) / cosT; hi.polys.push({ mp: qhi, n, p0 }); hiAll.push({ mp: qhi, H: Hc }); } });
       return [lo, hi]; };
     res.pans.forEach((p, i) => { if (!(p.A >= 0.05)) return;               // pan entièrement hors emprise (débord de toit)
       const flat = p.az == null || p.tilt <= 3, key = `T|${i}`, def = combNC && !flat ? OUT : flat ? 'Toit plat / terrasse' : 'Toit en pente', o = flat ? 'Horiz' : sector(p.az);
@@ -2094,7 +2110,7 @@ body.noscroll{overflow:hidden}
         const base = parts || [{ sig: null, area: p.A, polys: p.faces.map((f) => { const pl = planeZ(f); return pl ? { mp: [[[...f.map((q) => [q[0], q[1]]), [f[0][0], f[0][1]]]]], n: pl.n, p0: pl.p0 } : null; }).filter(Boolean) }];
         base.forEach((r, k) => { const k0 = r.sig == null ? key : `T|${i}|r${r.sig}`, zn = r.sig == null ? null : `partie ${k + 1}`;
           if (plafOffK.has(k0)) { const name = nm(k0, zn); P.push({ key: k0, kind: 'toit', pan: i, orientation: o, area: r.area, def, type: adj[k0] || def, zone: name, custom: !!(name && name !== zn), rpolys: r.polys, label: `${lab0}${name ? ' — ' + name : ''} — sans plancher des combles (chauffé jusqu'au toit)` }); return; }
-          const [lo, hi] = hSplit(r.polys);
+          const [lo, hi] = hSplit(r.polys, HcOf(i));
           if (lo.area > 0.05) { const name = nm(k0, zn); P.push({ key: k0, kind: 'toit', pan: i, orientation: o, area: lo.area, def, type: adj[k0] || def, zone: name, custom: !!(name && name !== zn), rpolys: lo.polys, label: `${lab0}${name ? ' — ' + name : ''} — sous le faux-plafond (chauffé)` }); }
           if (hi.area > 0.05) { const kh = k0 + '|h', name = nm(kh); P.push({ key: kh, kind: 'toit', pan: i, orientation: o, area: hi.area, def: OUT, type: adj[kh] || OUT, zone: name, custom: !!name, rpolys: hi.polys, label: `${lab0}${zn ? ' — ' + zn : ''} — au-dessus du faux-plafond (combles froids)` }); } });
         return; }
@@ -2102,11 +2118,12 @@ body.noscroll{overflow:hidden}
       parts.forEach((r, k) => { const kk = `T|${i}|r${r.sig}`, zn = `partie ${k + 1}`, name = nm(kk, zn);
         P.push({ key: kk, kind: 'toit', pan: i, orientation: o, area: r.area, def, type: adj[kk] || def, zone: name, custom: name !== zn, rpolys: r.polys, label: `${lab0} — ${name}` }); });
     });
-    if (combP && hiAll.length) {                                            // faux-plafond : là où le toit passe au-dessus de la cote
-      let U2 = []; try { U2 = PC.union(...hiAll); } catch (e) { U2 = []; }
-      U2.map((pg) => ({ pg, A: Math.abs(ringArea(pg[0].slice(0, -1))) - pg.slice(1).reduce((a, h) => a + Math.abs(ringArea(h.slice(0, -1))), 0) })).filter((x) => x.A > 0.2).sort((a, c) => c.A - a.A)
-        .forEach((x, k) => { const key = k ? `P|h|${k}` : 'P|h', def = 'Plafond/grenier contre non-chauffé', name = nm(key);
-          P.push({ key, kind: 'plafond', orientation: 'Horiz', area: x.A, z: Hc, poly2d: x.pg.map((r) => r.slice(0, -1)), def, type: adj[key] || def, zone: name, custom: !!name, label: `Faux-plafond contre combles froids (cote ${fmt(Hc - zr0, 2)} m / ±0.00)` }); }); }
+    if (combP && hiAll.length) {                                            // plancher des combles : là où le toit passe au-dessus de la cote (une cote par toit si plafPer)
+      const byH = new Map(); hiAll.forEach((h) => { const k = Math.round(h.H * 100); if (!byH.has(k)) byH.set(k, { H: h.H, mps: [] }); byH.get(k).mps.push(h.mp); });
+      let kk = 0, done = []; [...byH.values()].sort((a, c) => a.H - c.H).forEach((g) => { let U2 = []; try { U2 = PC.union(...g.mps); if (done.length) U2 = PC.difference(U2, ...done); done.push(U2); } catch (e) { U2 = []; }   // pas de double comptage entre niveaux
+        U2.map((pg) => ({ pg, A: Math.abs(ringArea(pg[0].slice(0, -1))) - pg.slice(1).reduce((a, h) => a + Math.abs(ringArea(h.slice(0, -1))), 0) })).filter((x) => x.A > 0.2).sort((a, c) => c.A - a.A)
+          .forEach((x) => { const k = kk++, key = k ? `P|h|${k}` : 'P|h', def = 'Plafond/grenier contre non-chauffé', name = nm(key);
+            P.push({ key, kind: 'plafond', orientation: 'Horiz', area: x.A, z: g.H, poly2d: x.pg.map((r) => r.slice(0, -1)), def, type: adj[key] || def, zone: name, custom: !!name, label: `Plancher des combles froids (cote ${fmt(g.H - zr0, 2)} m / ±0.00)` }); }); }); }
     // division du toit en 2 clics : mur pignon entre une partie aux combles froids et une partie chauffée jusqu'au toit → contre non chauffé
     if (combP) ((extra && extra.rlines) || []).forEach((l0, k) => { if (!l0 || !l0.A || !l0.B) return; const l = rlExt(l0), dx = l.B[0] - l.A[0], dy = l.B[1] - l.A[1], Ln = Math.hypot(dx, dy); if (Ln < 0.3) return;
       const u = [dx / Ln, dy / Ln], nv = [-u[1], u[0]], N = Math.max(4, Math.ceil(Ln / 0.2)), cols = [];
@@ -2594,7 +2611,7 @@ body.noscroll{overflow:hidden}
     rep.subtract = subtract;
     const flat = res.pans.every((p) => p.az == null);
     const pitched = res.pans.filter((p) => p.az != null && p.tilt > 3 && isFinite(p.zmin)), eaveA = pitched.length ? Math.min(...pitched.map((p) => p.zmin)) : null, zr0x = res.zRefB != null ? res.zRefB : res.tRef;
-    const coldAll = ex.combles === 'non chauffés' || (ex.combles === 'partiels' && !(ex.plafOff || []).length && !(ex.plafOffK || []).length && (typeof ex.plafZ !== 'number' || eaveA == null || zr0x + ex.plafZ <= eaveA + 0.3));   // plancher des combles à l'égout = combles non chauffés
+    const coldAll = ex.combles === 'non chauffés' || (ex.combles === 'partiels' && !(ex.plafOff || []).length && !(ex.plafOffK || []).length && (ex.plafPer === true || typeof ex.plafZ !== 'number' || eaveA == null || zr0x + ex.plafZ <= eaveA + 0.3));   // plancher des combles à l'égout = combles non chauffés
     if (ex.combles) set(T, 'C3', flat ? 'Toiture plate' : coldAll ? 'Incliné, non chauffé' : 'Incliné, chauffé');   // partiels : rampants chauffés + faux-plafond
     if (ex.soussol) set(So, 'C3', { 'aucun': null, 'non chauffé': 'pas du tout', 'chauffé': 'entièrement' }[ex.soussol] || get(So, 'C3'));
 
@@ -5286,7 +5303,7 @@ function rlineClick(ev, hit){
 function plafAt(Z){
   const zr = plafZr(), zs = prompt(`Plancher des combles : cote en m par rapport au ${zeroTxt()} — au-dessus, combles non chauffés (toit en transparence) :`, (Math.round((Z - zr) * 100) / 100).toFixed(2)); if(zs == null) return;
   const v = Math.round(parseFloat(String(zs).replace(',', '.')) * 100) / 100; if(!isFinite(v)){ hint3('Cote non valable.'); return; }
-  S.extra.combles = 'partiels'; S.extra.plafZ = v; const r = document.querySelector('input[name=combles][value=partiels]'); if(r) r.checked = true; const i = $('c-plafz'); if(i) i.value = v;
+  S.extra.combles = 'partiels'; S.extra.plafZ = v; S.extra.plafPer = false; const r = document.querySelector('input[name=combles][value=partiels]'); if(r) r.checked = true; const i = $('c-plafz'); if(i) i.value = v;
   T3.sel = []; complementsChanged(); hint3(`Plancher des combles à ${v >= 0 ? '+' : ''}${v.toFixed(2)} m : au-dessus hors enveloppe. Glissez le plancher pour l'ajuster (Maj : pas de 10 cm).`);
 }
 function cutAt(hit, p, ev){
@@ -5500,7 +5517,8 @@ function snapZ(z, pt, skipCut){ let best = null, bd = snapTolM(pt); snapLevels(s
 function plafDragStart(ev){
   if(ev.button !== 0) return false; const h = plafHit(ev); if(!h) return false;
   const dir = new THREE.Vector3(); T3.cam.getWorldDirection(dir); dir.y = 0; if(dir.lengthSq() < 1e-6) dir.set(0, 0, 1); dir.normalize();
-  T3.pdrag = { p0: h.point.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(dir, h.point), z0: S.res.plafHc, z: S.res.plafHc, moved: false, x0: ev.clientX, y0: ev.clientY,
+  const hp = T3.dc && T3.dc.byKey.get(h.object.userData.key), zh = hp && hp.kind === 'plafond' && isFinite(hp.z) ? hp.z : S.res.plafHc;   // plancher saisi (plusieurs niveaux si un toit par égout)
+  T3.pdrag = { p0: h.point.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(dir, h.point), z0: zh, z: zh, moved: false, x0: ev.clientX, y0: ev.clientY,
     objs: T3.group.children.filter((o) => (o.userData.keys && o.userData.keys.length && o.userData.keys.every((k) => /^P\|h/.test(k))) || /^P\|h/.test(o.userData.key || '')) };
   // repère de la cote : contour de l'emprise à la hauteur du plafond (visible aussi devant les pignons)
   const fp = S.b.footprint, o = T3.o, pts = [...fp, fp[0]].map((q) => new THREE.Vector3(q[0] - o[0], S.res.plafHc - o[2], -(q[1] - o[1])));
@@ -5521,7 +5539,7 @@ function plafDragMove(ev){
 function plafDragEnd(ev){
   const d = T3 && T3.pdrag; if(!d) return false; T3.pdrag = null; T3.ctl.enabled = true; if(d.line){ T3.group.remove(d.line); d.line.geometry.dispose(); d.objs = d.objs.filter((o) => o !== d.line); }
   if(!d.moved || Math.abs(d.z - d.z0) < 0.005){ d.objs.forEach((o) => { o.position.y = 0; }); pick3D(ev); return true; }
-  S.extra.plafZ = Math.round((d.z - plafZr()) * 100) / 100; const i = $('c-plafz'); if(i) i.value = S.extra.plafZ;
+  S.extra.plafZ = Math.round((d.z - plafZr()) * 100) / 100; S.extra.plafPer = false; const i = $('c-plafz'); if(i) i.value = S.extra.plafZ;
   T3.sel = []; complementsChanged(); hint3(`Faux-plafond à ${S.extra.plafZ >= 0 ? '+' : ''}${S.extra.plafZ.toFixed(2)} m / ±0.00 (Ctrl+Z pour annuler).`); return true; }
 function dragStart(ev){
   if(ev.button !== 0) return false; const sg = segNear(ev); if(!sg) return false;
@@ -6516,17 +6534,18 @@ const r2s = (v) => (v >= 0 ? '+' : '') + v.toFixed(2);
 function renderWiz(){
   const box = $('d3-wiz'); if(!box) return; if(!S.res){ box.innerHTML = ''; return; }
   const ex = S.extra, zr = plafZr(), ea = eaveAbs(), cold = ex.combles === 'partiels' || ex.combles === 'non chauffés';
-  const pz = typeof ex.plafZ === 'number' && ex.combles === 'partiels' ? ex.plafZ : ea != null ? Math.round((ea - zr) * 100) / 100 : null;
+  const per = ex.combles === 'partiels' && ex.plafPer === true;
+  const pz = typeof ex.plafZ === 'number' && ex.combles === 'partiels' && !per ? ex.plafZ : ea != null ? Math.round((ea - zr) * 100) / 100 : null;
   const eaveRel = ea != null ? Math.round((ea - zr) * 100) / 100 : null;
   const nOff = (ex.plafOff || []).length + (ex.plafOffK || []).length, ss = ex.soussol || '', parts = exList().filter((x) => x.kind === 'ss');
   const open = (k) => (S.wizOpen = S.wizOpen || { cb: true, ss: true })[k] ? ' open' : '';
-  const stC = ea == null ? 'toit plat' : !ex.combles ? 'à choisir' : cold ? `froids · plancher ${r2s(pz)}` : 'chauffés';
+  const stC = ea == null ? 'toit plat' : !ex.combles ? 'à choisir' : cold ? (per ? 'froids · plancher à l\'égout' : `froids · plancher ${r2s(pz)}`) : 'chauffés';
   const stS = !ss && !parts.length ? 'à choisir' : (ss === 'aucun' ? 'aucun' : ss || '') + (parts.length ? `${ss ? ' + ' : ''}${parts.length} partie${parts.length > 1 ? 's' : ''}` : '');
   box.innerHTML = `<details id="wz-cb"${open('cb')}><summary>🏠 Combles <span class="st">${esc(stC)}</span></summary>
     ${ea == null ? '<p class="hint">Toit plat : pas de combles.</p>' : `
     <div class="seg" role="group" aria-label="Combles"><button type="button" data-cb="chauffés" class="${ex.combles === 'chauffés' ? 'on' : ''}">Chauffés</button><button type="button" data-cb="froids" class="${cold ? 'on' : ''}">Non chauffés</button></div>
-    ${cold ? `<label class="fld">Plancher des combles <input type="number" step="0.01" id="wz-pz" value="${pz.toFixed(2)}"> m
-        ${Math.abs(pz - eaveRel) > 0.01 ? `<button type="button" class="ghost sm" id="wz-pz0" title="Plancher au niveau de l'égout">à l'égout</button>` : ''}</label>
+    ${cold ? `<label class="fld">Plancher des combles <input type="number" step="0.01" id="wz-pz" value="${per ? '' : pz.toFixed(2)}" placeholder="${per ? 'égout' : ''}"> m
+        ${per ? '<span class="note">à l\'égout de chaque toit</span>' : `<button type="button" class="ghost sm" id="wz-pz0" title="Plancher à l'égout de chaque toit (deux toits à des égouts différents : chacun le sien)">à l'égout</button>`}</label>
       <p class="hint">Au-dessus : hors enveloppe (toit en transparence). On peut aussi glisser le plancher dans la 3D (Maj : 10 cm).</p>
       <div class="row"><button type="button" class="ghost sm${T3 && T3.plafPick ? ' on' : ''}" id="wz-warm">${T3 && T3.plafPick ? '✓ Terminer' : '✎ Parties chauffées jusqu\'au toit'}</button>
         <button type="button" class="ghost sm${T3 && T3.cutMode === 'v' ? ' on' : ''}" id="wz-div" title="2 clics sur le toit ; Maj sur le 2e : seulement les pans entre les 2 points">✂ Diviser le toit</button></div>
@@ -6546,10 +6565,10 @@ function renderWiz(){
   </details>`;
   ['cb', 'ss'].forEach((k) => { const d = $('wz-' + k); if(d) d.ontoggle = () => { S.wizOpen[k] = d.open; }; });
   const apply = () => complementsChanged();
-  box.querySelectorAll('[data-cb]').forEach((b) => b.onclick = () => { if(b.dataset.cb === 'chauffés'){ S.extra.combles = 'chauffés'; if(T3) T3.plafPick = false; } else { S.extra.combles = 'partiels'; if(typeof S.extra.plafZ !== 'number' && eaveRel != null) S.extra.plafZ = eaveRel; } apply(); });   // non chauffés = plancher des combles à l'égout
+  box.querySelectorAll('[data-cb]').forEach((b) => b.onclick = () => { if(b.dataset.cb === 'chauffés'){ S.extra.combles = 'chauffés'; if(T3) T3.plafPick = false; } else { S.extra.combles = 'partiels'; if(typeof S.extra.plafZ !== 'number') S.extra.plafPer = true; } apply(); });   // non chauffés = plancher des combles à l'égout de chaque toit
   const num = (v) => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? Math.round(x * 100) / 100 : null; };
-  if($('wz-pz')) $('wz-pz').onchange = (e) => { const v = num(e.target.value); if(v == null) delete S.extra.plafZ; else S.extra.plafZ = v; S.extra.combles = 'partiels'; apply(); };
-  if($('wz-pz0')) $('wz-pz0').onclick = () => { if(eaveRel != null) S.extra.plafZ = eaveRel; apply(); };
+  if($('wz-pz')) $('wz-pz').onchange = (e) => { const v = num(e.target.value); if(v == null){ delete S.extra.plafZ; S.extra.plafPer = true; } else { S.extra.plafZ = v; S.extra.plafPer = false; } S.extra.combles = 'partiels'; apply(); };
+  if($('wz-pz0')) $('wz-pz0').onclick = () => { delete S.extra.plafZ; S.extra.plafPer = true; apply(); };
   if($('wz-warm')) $('wz-warm').onclick = () => { T3.plafPick = !T3.plafPick; if(T3.plafPick && T3.cutMode) setCutMode(T3.cutMode); T3.r.domElement.style.cursor = T3.plafPick ? 'pointer' : ''; hint3(T3.plafPick ? 'Cliquez les parties de toit à chauffer jusqu\'au toit · re-clic : de nouveau froide · Échap : terminer' : ''); renderWiz(); };
   if($('wz-warm0')) $('wz-warm0').onclick = (e) => { e.preventDefault(); S.extra.plafOff = []; S.extra.plafOffK = []; apply(); };
   if($('wz-div')) $('wz-div').onclick = () => { if(T3.plafPick) T3.plafPick = false; setCutMode('v'); hint3('Diviser le toit : cliquez 2 points sur le toit (accroche aux angles et arêtes) · Maj sur le 2e : seulement les pans entre les 2 points · Échap : terminer'); renderWiz(); };
