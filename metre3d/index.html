@@ -196,6 +196,7 @@ html:not(.nobulle) .dup{display:none}#steps[hidden]{display:none}
 .man-z{position:fixed;inset:0;z-index:8500;background:rgba(10,16,14,.82);display:grid;place-items:center;cursor:zoom-out}.man-z img{max-width:96vw;max-height:94vh;border-radius:6px}
 .gdp{position:absolute;inset:0 0 auto 0;height:min(100%,100vh);z-index:6;display:flex;flex-direction:column;background:var(--surface)}.gdb{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px}.gdb .gde{margin-left:auto;display:flex;gap:6px}.gdb button{padding:6px 12px;font-size:13px}
 .gdf{display:flex;flex-wrap:wrap;gap:4px 12px}.gdf label{display:inline-flex;gap:5px;align-items:center;font-weight:400}.gdf input{width:74px;padding:4px 6px}.gdf[hidden],.gdf label[hidden]{display:none}
+.cutp{position:fixed;inset:14px;height:auto;z-index:7000;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 10px 50px rgba(0,0,0,.35)}.cutp .kp{stroke:var(--ink)}.cutp .kp.on{fill:rgba(14,110,98,.38)}.cutp .kp.off{fill:rgba(120,125,122,.45)}.cutp .kp:hover{fill-opacity:.7}.cutp .kw{stroke:#a0522d;pointer-events:none}.cutp .ka{stroke:#c2410c;pointer-events:none}.cutp .kl{stroke:#7048e8}.cutp .kc{fill:#fff;stroke:#7048e8;pointer-events:none}.cutp .kc.on{fill:#7048e8}.cutp .vt{fill:#07473f}.cutp text{paint-order:stroke;stroke:rgba(255,255,255,.8);stroke-width:.25em}
 .gdp svg{flex:1;min-height:0;width:100%;cursor:crosshair;touch-action:none;user-select:none}.gdr{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;min-height:46px;padding:5px 12px;font-size:13px;color:var(--accent);background:var(--accent-soft)}.gdr label{color:var(--ink)}
 .gdp .nb{fill:var(--nb);opacity:.5}.gdp .fp{fill:var(--fp);stroke:var(--ink)}.gdp .pt{fill:rgba(120,120,120,.18);stroke:var(--muted)}.gdp .sh{fill:rgba(112,72,232,.28);stroke:#7048e8;cursor:move}.gdp .pl{fill:none;stroke:#7048e8}.gdp .hd{fill:#fff;stroke:#7048e8;cursor:grab}.gdp .ds{stroke:#c2410c}.gdp .cx{stroke:var(--muted);fill:none}.gdp .cx.on{stroke:#7048e8}.gdp .no{stroke:var(--ink)}.gdp .nd{fill:var(--ink)}
 .gdp text{font-family:var(--mono);fill:var(--ink);pointer-events:none}.gdp .mu{fill:var(--muted)}.gdp .vi{fill:#5f3dc4}.gdp .or{fill:#c2410c}.gdp .b{font-weight:700}
@@ -594,7 +595,7 @@ body.noscroll{overflow:hidden}
 </aside>
 <template id="man-src">
 <section><h2>Le parcours en bref</h2>
-<p>Métré 3D calcule les surfaces de l’enveloppe d’un bâtiment à partir de la maquette swisstopo, puis remplit le fichier d’import de l’outil CECB. Ce guide décrit la version 112. L’outil s’utilise sur ordinateur.</p>
+<p>Métré 3D calcule les surfaces de l’enveloppe d’un bâtiment à partir de la maquette swisstopo, puis remplit le fichier d’import de l’outil CECB. Ce guide décrit la version 113. L’outil s’utilise sur ordinateur.</p>
 <ol><li><b>Bâtiment :</b> cherchez l’adresse, déposez la tuile 3D, contrôlez l’emprise.</li><li><b>Enveloppe 3D :</b> indiquez si les combles et le sous-sol sont chauffés, ajoutez ce qui manque, vérifiez le type de chaque paroi.</li><li><b>Fenêtres &amp; plans :</b> saisissez les ouvertures, depuis les plans, une photo ou la 3D.</li><li><b>CECB :</b> complétez la SRE, les U, l’occupation et l’ombrage, puis exportez.</li></ol>
 <p>Le bandeau « Prochaine étape », en haut, dit toujours quoi faire ensuite. Son bouton « Y aller » ouvre le bon réglage.</p>
 <p>Laissez la souris une demi-seconde sur un bouton, un champ ou un titre : une bulle l’explique. La case « Bulles d’aide », en haut à droite, les coupe. Le bouton « Mode d’emploi », juste à côté, ouvre ce guide sans quitter votre dossier.</p></section>
@@ -609,8 +610,8 @@ body.noscroll{overflow:hidden}
 <p>Contrôlez ici que l’outil mesure le bon bâtiment, avec la bonne emprise. Le plan montre chaque façade avec sa longueur et sa surface.</p>
 <p><img data-man="1" alt="Onglet Bâtiment : plan coté de l&#x27;emprise à gauche, liste des éléments CECB à droite"></p>
 <h3>Corriger l’emprise</h3>
-<table><thead><tr><th>Situation</th><th>Outil</th><th>Comment faire</th></tr></thead><tbody><tr><td>Mauvais bâtiment choisi</td><td>Plan</td><td>Cliquez le bâtiment gris voulu.</td></tr><tr><td>La 3D couvre tout un îlot</td><td>Tracer l’emprise du bâtiment</td><td>Cliquez les angles de votre bâtiment, puis Entrée.</td></tr><tr><td>La 3D englobe le voisin</td><td>Couper par une ligne</td><td>2 clics sur la limite. Le côté de l’adresse (la croix) est gardé.</td></tr><tr><td>Retrait qui n’existe pas</td><td>Combler / agrandir</td><td>Cliquez les 2 angles de part et d’autre, puis Entrée.</td></tr><tr><td>Zone manquante au sol</td><td>Combler / agrandir</td><td>Cliquez ses angles en débordant un peu sur le bâtiment, puis Entrée.</td></tr><tr><td>Petit décrochement réel supprimé</td><td>Garder les petits appendices</td><td>Cochez la case (parties de moins de 0.5 m).</td></tr></tbody></table>
-<p>La case « Fond cadastre » affiche le plan cadastral sous l’emprise. Les murs créés par une coupe sont « contre chauffé » d’office. Les types, noms et fenêtres des autres murs sont conservés.</p>
+<table><thead><tr><th>Situation</th><th>Outil</th><th>Comment faire</th></tr></thead><tbody><tr><td>Mauvais bâtiment choisi</td><td>Plan</td><td>Cliquez le bâtiment gris voulu.</td></tr><tr><td>La 3D couvre tout un îlot</td><td>Tracer l’emprise du bâtiment</td><td>Cliquez les angles de votre bâtiment, puis Entrée.</td></tr><tr><td>La 3D englobe le voisin</td><td>Séparer un mitoyen</td><td>Tracez la limite, puis cliquez les parties à garder. Indiquez si le voisin est chauffé.</td></tr><tr><td>Retrait qui n’existe pas</td><td>Combler / agrandir</td><td>Cliquez les 2 angles de part et d’autre, puis Entrée.</td></tr><tr><td>Zone manquante au sol</td><td>Combler / agrandir</td><td>Cliquez ses angles en débordant un peu sur le bâtiment, puis Entrée.</td></tr><tr><td>Petit décrochement réel supprimé</td><td>Garder les petits appendices</td><td>Cochez la case (parties de moins de 0.5 m).</td></tr></tbody></table>
+<p>La case « Fond cadastre » affiche le plan cadastral sous l’emprise. Le mur mitoyen est classé contre le voisin jusqu’au toit de celui-ci, et contre l’extérieur au-dessus. Les types, noms et fenêtres des autres murs sont conservés.</p>
 <h3>Points à vérifier</h3>
 <p>Cette liste donne ce que la maquette ne peut pas savoir. Les points « Bloquant » viennent en premier. « Régler » ouvre l’endroit où compléter.</p>
 <h3>Avancé</h3>
@@ -997,7 +998,41 @@ body.noscroll{overflow:hidden}
   /* Isolement d'un bâtiment dans un volume 3D qui regroupe tout un îlot (anciennes tuiles, p. ex. Vaud 2015-2020) :
      on garde la partie du solide à l'intérieur de l'emprise poly ([[E,N],…], p. ex. la parcelle bâtie du cadastre),
      et on ferme par des murs mitoyens le long des côtés de l'emprise qui traversent l'îlot. Rend { kept, rest } ou null. */
-  function splitBuildingPoly(b0, poly, keep) {
+  /* Morceaux d'une emprise coupée par un segment a→b : le segment est prolongé jusqu'aux façades, mais seulement dans la partie qu'il traverse
+     (une aile située plus loin sur la même droite n'est pas coupée). ring : [[E,N]…] ; rend la liste des anneaux. */
+  function cutRing(ring, a, b) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.2) return [ring]; const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-u[1], u[0]], B = 1e4;
+    const X = (q) => (q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1], Y = (q) => (q[0] - a[0]) * n[0] + (q[1] - a[1]) * n[1], loc = ring.map((q) => { const y = Y(q); return [+X(q).toFixed(4), Math.abs(y) < 0.02 ? 0 : +y.toFixed(4)]; });
+    const xs = []; loc.forEach((p, i) => { const q = loc[(i + 1) % loc.length]; if (p[1] === 0) xs.push(p[0]); if (p[1] * q[1] < 0) xs.push(p[0] + (q[0] - p[0]) * p[1] / (p[1] - q[1])); }); xs.sort((x, y) => x - y);
+    const ch = []; for (let i = 0; i + 1 < xs.length; i++) { const s0 = xs[i], s1 = xs[i + 1], m = (s0 + s1) / 2; if (s1 - s0 > 0.05 && pointInRing(m, 0.01, loc) && pointInRing(m, -0.01, loc)) ch.push({ m, on: Math.min(s1, L) - Math.max(s0, 0) > Math.min(0.3, 0.4 * (s1 - s0)) }); }
+    if (!ch.some((c) => c.on)) return [ring];
+    let P = []; const C0 = [[...loc, loc[0]]]; [[0, B], [-B, 0]].forEach(([y0, y1]) => { try { PC.intersection(C0, [[[-B, y0], [B, y0], [B, y1], [-B, y1], [-B, y0]]]).forEach((g) => P.push(openRing(g[0]))); } catch (e) { /* rien */ } });
+    ch.filter((c) => !c.on).forEach((c) => { const i = P.findIndex((r) => pointInRing(c.m, 0.01, r)), j = P.findIndex((r) => pointInRing(c.m, -0.01, r)); if (i < 0 || j < 0 || i === j) return; const U = joinRings([P[i], P[j]]); if (!U) return; P = P.filter((_, k) => k !== i && k !== j); P.push(U); });
+    P = P.filter((r) => Math.abs(ringArea(r)) > 0.5); return P.length > 1 ? P.map((r) => r.map((q) => [a[0] + u[0] * q[0] + n[0] * q[1], a[1] + u[1] * q[0] + n[1] * q[1]])) : [ring];
+  }
+  /* Réunion d'anneaux qui se touchent (tolérance 5 mm) ; null s'ils ne forment pas un seul morceau. */
+  function joinRings(rings) {
+    const O = rings[0][0], T = rings.map((r) => r.map((q) => [+(q[0] - O[0]).toFixed(3), +(q[1] - O[1]).toFixed(3)])), fat = (r) => { const k = ringArea(r) > 0 ? 1 : -1; return r.map((p, i) => { const q = r[(i + 1) % r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, o = [(q[1] - p[1]) / l * 0.004 * k, -(q[0] - p[0]) / l * 0.004 * k]; return [[p, q, [q[0] + o[0], q[1] + o[1]], [p[0] + o[0], p[1] + o[1]], p]]; }); };
+    let U; try { U = PC.union(...T.map((r) => [[...r, r[0]]]), ...(T.length > 1 ? T.flatMap(fat) : [])); } catch (e) { return null; } U = U.filter((g) => Math.abs(ringArea(openRing(g[0]))) > 0.2); if (U.length !== 1 || U[0].slice(1).some((h) => Math.abs(ringArea(openRing(h))) > 0.5)) return null;
+    let r = openRing(U[0][0]), ch = true; while (ch && r.length > 3) { ch = false; for (let i = 0; i < r.length; i++) { const a = r[(i - 1 + r.length) % r.length], c = r[(i + 1) % r.length]; if (Math.hypot(r[i][0] - a[0], r[i][1] - a[1]) < 0.02 || segDist(r[i][0], r[i][1], a[0], a[1], c[0], c[1]) < 0.009) { r = r.filter((_, k) => k !== i); ch = true; break; } } }
+    const V = rings.flat(); return r.map((q) => { const w = [q[0] + O[0], q[1] + O[1]], v = V.find((x) => Math.hypot(x[0] - w[0], x[1] - w[1]) < 0.012); return v ? [v[0], v[1]] : w; });   // sommets d'origine repris exactement
+  }
+  /* Retire d'un anneau les points doubles (1 cm) et les aiguilles (aller-retour le long d'une même droite, largeur nulle). */
+  function noSpikes(ring) {
+    let r = ring.slice(), ch = true; while (ch && r.length > 3) { ch = false; for (let i = 0; i < r.length; i++) { const p = r[(i - 1 + r.length) % r.length], v = r[i], q = r[(i + 1) % r.length], a = [p[0] - v[0], p[1] - v[1]], b = [q[0] - v[0], q[1] - v[1]], la = Math.hypot(...a), lb = Math.hypot(...b);
+      if (la < 0.01 || (a[0] * b[0] + a[1] * b[1] > 0 && Math.abs(a[0] * b[1] - a[1] * b[0]) / Math.max(la, lb) < 0.01)) { r.splice(i, 1); ch = true; break; } } }
+    return r;
+  }
+  /* Garde exactement la partie region (anneau) de l'emprise. Les façades réelles sont repoussées de 1.5 m pour ne rien rogner des étages en saillie. */
+  function splitBuildingRegion(b0, region, keep) {
+    let R = region.map((q) => [q[0], q[1]]); if (ringArea(R) < 0) R = R.reverse(); const fp = b0.footprint, n = R.length, D = 1.5, O = R[0], sh = (q) => [q[0] - O[0], q[1] - O[1]], cl = (r) => [[...r.map(sh), sh(r[0])]];
+    const S = R.map((a, i) => { const c = R[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, o = [(c[1] - a[1]) / L, -(c[0] - a[0]) / L]; let hit = 0; [0.2, 0.5, 0.8].forEach((k) => { if (pointInRing(a[0] + (c[0] - a[0]) * k + o[0] * 0.06, a[1] + (c[1] - a[1]) * k + o[1] * 0.06, fp)) hit++; }); return { a, c, o, cut: hit >= 2 }; });
+    const add = []; S.forEach((q, i) => { if (q.cut) return; add.push(cl([q.a, q.c, [q.c[0] + q.o[0] * D, q.c[1] + q.o[1] * D], [q.a[0] + q.o[0] * D, q.a[1] + q.o[1] * D]])); const w = S[(i + 1) % n];
+      if (!w.cut && q.o[0] * w.o[1] - q.o[1] * w.o[0] > 0.05) { const t = 1 / Math.max(0.35, 1 + q.o[0] * w.o[0] + q.o[1] * w.o[1]), v = q.c; add.push(cl([v, [v[0] + q.o[0] * D, v[1] + q.o[1] * D], [v[0] + (q.o[0] + w.o[0]) * D * t, v[1] + (q.o[1] + w.o[1]) * D * t], [v[0] + w.o[0] * D, v[1] + w.o[1] * D]])); } });
+    let clip = null; try { let U = add.length ? PC.union(cl(R), ...add) : [cl(R)]; const other = PC.difference(cl(fp), cl(R)); if (other.length) U = PC.difference(U, other); const kp = sh(keep); const g = U.find((x) => pointInRing(kp[0], kp[1], openRing(x[0]))) || U[0]; clip = noSpikes(openRing(g[0])).map((q) => [q[0] + O[0], q[1] + O[1]]); if (clip.length < 3) clip = null; } catch (e) { clip = null; }
+    return splitBuildingPoly(b0, R, keep, clip || R);
+  }
+  function splitBuildingPoly(b0, poly, keep, exact) {
     let ring = poly.map((p) => [p[0], p[1]]); if (ring.length < 3) return null; if (ringArea(ring) < 0) ring = ring.reverse();   // CCW
     const PG = [[...ring, ring[0]]], ring0 = ring.slice();
     const HZ0 = b0.faces.map((t) => { const n = newell(t), m = norm(n); if (m < 1e-9 || Math.abs(n[2]) / m < 0.05) return null;
@@ -1009,7 +1044,8 @@ body.noscroll{overflow:hidden}
     // Le cadastre et le modèle 3D ne coïncident pas (jusqu'à 1-2 m et quelques degrés sur les anciennes tuiles) :
     //  - une façade réelle est repoussée de 1.5 m vers l'extérieur pour ne rien rogner ;
     //  - une coupe est recalée sur le mur 3D le plus proche qui la longe (mur du voisin plus haut), sinon on trancherait le voisin.
-    { const n = ring.length, lines = ring.map((a, k) => { const c = ring[(k + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+    if (exact) { ring = exact.map((q) => [q[0], q[1]]); if (ringArea(ring) < 0) ring = ring.reverse(); PG[0] = [...ring, ring[0]]; }
+    else { const n = ring.length, lines = ring.map((a, k) => { const c = ring[(k + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
         const d = [(c[0] - a[0]) / L, (c[1] - a[1]) / L], o = [d[1], -d[0]];                       // o : normale extérieure (CCW)
         let hit = 0; for (let j = 1; j < 10; j++) { const s = j / 10; if (zsAt(a[0] + (c[0] - a[0]) * s + o[0] * 1.5, a[1] + (c[1] - a[1]) * s + o[1] * 1.5).length >= 2) hit++; }
         const cut = hit >= 5; let p = [a[0], a[1]], dd = d;
@@ -1026,12 +1062,15 @@ body.noscroll{overflow:hidden}
           : B.cut ? [B.p[0] + B.d[0] * ((v[0] - B.p[0]) * B.d[0] + (v[1] - B.p[1]) * B.d[1]), B.p[1] + B.d[1] * ((v[0] - B.p[0]) * B.d[0] + (v[1] - B.p[1]) * B.d[1])] : v) : q; });   // garde-fou : angle déplacé de plus de 3 m
       PG[0] = [...ring, ring[0]]; }
     const inPoly = (x, y) => pointInRing(x, y, ring);
+    // intersection en coordonnées locales ; en cas d'échec numérique, nouvel essai avec un décalage de l'ordre du dixième de millimètre
+    let lost = 0; const O0 = ring[0], clipLoc = (pr) => { for (let k = 0; k < 6; k++) { const j = k * 0.00013, f = (q, i, s) => [q[0] - O0[0] + s * j * Math.sin(i * 2.1 + k), q[1] - O0[1] + s * j * Math.cos(i * 1.7 + k)], A = pr.map((q, i) => f(q, i, 1)), B = ring.map((q, i) => f(q, i, 0));
+      try { const r = PC.intersection([[...A, A[0]]], [[...B, B[0]]]), ar = r.reduce((t, g) => t + Math.abs(ringArea(openRing(g[0]))), 0); if (ar > Math.abs(ringArea(A)) + 0.01) continue; return r.map((g) => g.map((q) => q.map((v) => [v[0] + O0[0], v[1] + O0[1]]))); } catch (e) { /* essai suivant */ } } return null; };
     // une face : partie dans l'emprise
     const clipFace = (t) => {
       const n = newell(t), m = norm(n); if (m < 1e-9) return [];
       if (Math.abs(n[2]) / m >= 0.05) {                                   // face non verticale : intersection de sa projection
         const pr = t.map((p) => [p[0], p[1]]), sg = Math.sign(ringArea(pr)); let r;
-        try { r = PC.intersection([[...pr, pr[0]]], PG); } catch (e) { return []; }
+        r = clipLoc(pr); if (!r) { lost++; return []; }
         const out = []; r.forEach((pg) => { let q = openRing(pg[0]); if (Math.abs(ringArea(q)) < 1e-4) return; if (Math.sign(ringArea(q)) !== sg) q = q.reverse();
           out.push(q.map(([x, y]) => [x, y, t[0][2] - (n[0] * (x - t[0][0]) + n[1] * (y - t[0][1])) / n[2]])); });
         return out; }
@@ -1052,12 +1091,16 @@ body.noscroll{overflow:hidden}
       if (!strips.length) return [];
       if (strips.length === 1 && strips[0][0][0][0] <= s0 && strips[0][0][1][0] >= s1) return [t];
       let r; try { r = PC.intersection([[...q, q[0]]], PC.union(...strips)); } catch (e) { return []; }
-      return r.map((pg) => openRing(pg[0])).filter((v) => Math.abs(ringArea(v)) > 1e-3).map((v) => v.map(([s, z]) => [O[0] + tx * s, O[1] + ty * s, z]));
+      return r.map((pg) => openRing(pg[0])).filter((v) => Math.abs(ringArea(v)) > 1e-3).map((v) => (Math.sign(ringArea(v)) !== Math.sign(ringArea(q)) ? v.reverse() : v)).map((v) => v.map(([s, z]) => [O[0] + tx * s, O[1] + ty * s, z]));
     };
     const faces = [], rest = []; b0.faces.forEach((t) => faces.push(...clipFace(t)));
     const walls = []; (b0.walls || []).forEach((t) => walls.push(...clipFace(t)));
     // reste de l'îlot (affiché en voisin) : faces dont le centre est hors de l'emprise
-    b0.faces.forEach((t) => { const x = t.reduce((s, p) => s + p[0], 0) / t.length, y = t.reduce((s, p) => s + p[1], 0) / t.length; if (!inPoly(x, y)) rest.push(t); });
+    if (exact) b0.faces.forEach((t) => {   // découpe exacte : le voisin s'arrête à la limite, sans recouvrir la partie gardée
+      const n = newell(t), m = norm(n); if (m < 1e-9) return; const loc = (q) => [q[0] - O0[0], q[1] - O0[1]];
+      if (Math.abs(n[2]) / m >= 0.05) { const A = t.map(loc), B = ring.map(loc); try { PC.difference([[...A, A[0]]], [[...B, B[0]]]).forEach((pg) => { const q = openRing(pg[0]); if (Math.abs(ringArea(q)) > 1e-3) rest.push(q.map(([x, y]) => [x + O0[0], y + O0[1], t[0][2] - (n[0] * (x - A[0][0]) + n[1] * (y - A[0][1])) / n[2]])); }); return; } catch (e) { /* tri par le centre */ } }
+      const x = t.reduce((s, p) => s + p[0], 0) / t.length, y = t.reduce((s, p) => s + p[1], 0) / t.length; if (!inPoly(x, y)) rest.push(t); });
+    else b0.faces.forEach((t) => { const x = t.reduce((s, p) => s + p[0], 0) / t.length, y = t.reduce((s, p) => s + p[1], 0) / t.length; if (!inPoly(x, y)) rest.push(t); });
     if (!faces.length) return null;
     // murs de coupe : côtés de l'emprise avec de la matière des deux côtés ; section exacte du solide le long du côté
     const used = [], caps = [];
@@ -1079,12 +1122,24 @@ body.noscroll{overflow:hidden}
       if (!pieces.length) continue;
       let U; try { U = PC.union(...pieces); } catch (e) { U = pieces; }
       U.forEach((pg) => { const r = openRing(pg[0]); if (Math.abs(ringArea(r)) > 0.05) caps.push(r.map(([s, z]) => [a[0] + ux * s, a[1] + uy * s, z])); });
-      used.push({ a: [a[0], a[1]], b: [c[0], c[1]], n: [inx, iny], cut: true });
+      used.push({ a: [a[0], a[1]], b: [c[0], c[1]], n: [inx, iny], cut: true, seg: !!exact });
     }
+    // certaines maquettes ont leurs faces tournées vers l'intérieur : la coupe prend le même sens, sinon le volume est faux
+    let v6 = 0; const o6 = b0.faces[0][0]; b0.faces.forEach((t) => { for (let k = 1; k < t.length - 1; k++) { const [p, q, r] = [t[0], t[k], t[k + 1]].map((w) => [w[0] - o6[0], w[1] - o6[1], w[2] - o6[2]]); v6 += p[0] * (q[1] * r[2] - q[2] * r[1]) - p[1] * (q[0] * r[2] - q[2] * r[0]) + p[2] * (q[0] * r[1] - q[1] * r[0]); } });
+    if (v6 < 0) caps.forEach((pts) => pts.reverse());
     caps.forEach((pts) => { faces.push(pts); if (walls.length) walls.push(pts); });
-    const kept = Object.assign({}, b0, { faces, walls, __root: b0.__root || b0, splitLines: used, splitPoly: ring0, __rest: rest, __keep: keep || ring[0] });
+    const kept = Object.assign({}, b0, { faces, walls, __root: b0.__root || b0, splitLines: used, splitPoly: exact ? null : ring0, __rest: rest, __keep: keep || ring[0] });
     delete kept.__bottom; delete kept.fpOther; computeFootprint(kept);
     return kept.footprint ? { kept, rest } : null;
+  }
+
+  /* Partie d'une façade mitoyenne réellement couverte par le voisin (en s, z) : au-dessus de son toit, le mur donne sur l'extérieur. */
+  function coverOf(root, e, dz) {
+    const HZ = root.faces.map((t) => { const n = newell(t), m = norm(n); if (m < 1e-9 || Math.abs(n[2]) / m < 0.05) return null; return { t, n, x0: Math.min(...t.map((p) => p[0])), x1: Math.max(...t.map((p) => p[0])), y0: Math.min(...t.map((p) => p[1])), y1: Math.max(...t.map((p) => p[1])) }; }).filter(Boolean);
+    const at = (s) => { const x = e.p1[0] + e.u[0] * s + e.n[0] * 0.12, y = e.p1[1] + e.u[1] * s + e.n[1] * 0.12, zs = []; for (const h of HZ) { if (x < h.x0 || x > h.x1 || y < h.y0 || y > h.y1 || !pointInRing(x, y, h.t)) continue; zs.push(h.t[0][2] - (h.n[0] * (x - h.t[0][0]) + h.n[1] * (y - h.t[0][1])) / h.n[2] + dz); } return zs.length > 1 ? Math.max(...zs) : null; };
+    const N = Math.max(4, Math.ceil(e.L / 0.2)), q = []; for (let k = 0; k <= N; k++) { const s = Math.min(e.L - 0.02, Math.max(0.02, e.L * k / N)); q.push([k === 0 ? 0 : k === N ? e.L : s, at(s)]); }
+    const G = []; let r = []; const fl = () => { if (r.length > 1) { const o = r.filter((v, i) => !i || i === r.length - 1 || Math.abs(v[1] - (r[i - 1][1] + (r[i + 1][1] - r[i - 1][1]) * (v[0] - r[i - 1][0]) / (r[i + 1][0] - r[i - 1][0]))) > 0.01); G.push([[[o[0][0], -1e4], [o[o.length - 1][0], -1e4], ...o.slice().reverse(), [o[0][0], -1e4]]]); } r = []; };
+    q.forEach((v) => { if (v[1] == null) fl(); else { if (r.length && Math.abs(v[1] - r[r.length - 1][1]) > 1) r.push([v[0] - 0.001, r[r.length - 1][1]]); r.push(v); } }); fl(); return G;
   }
 
   function pickBuilding(blds, E, N) {
@@ -1128,7 +1183,9 @@ body.noscroll{overflow:hidden}
     const zAt = (h, x, y) => { const p = h.t[0]; return p[2] - (h.n[0] * (x - p[0]) + h.n[1] * (y - p[1])) / h.n[2]; };
     const set = new Set();
     H.forEach((h) => {
-      const a = h.t[0], c = h.t[1], d = h.t[2], x = (a[0] + c[0] + d[0]) / 3, y = (a[1] + c[1] + d[1]) / 3, z = zAt(h, x, y);
+      // point d'essai : à l'intérieur de la face, même si elle est concave ou si ses premiers sommets sont alignés
+      let x = 0, y = 0, best = -1; const m0 = h.t.length; for (let k = 0; k < m0; k++) { const a = h.t[k], c = h.t[(k + 1) % m0], d = h.t[(k + 2) % m0], x1 = (a[0] + c[0] + d[0]) / 3, y1 = (a[1] + c[1] + d[1]) / 3, A = Math.abs((c[0] - a[0]) * (d[1] - a[1]) - (c[1] - a[1]) * (d[0] - a[0])), v = m0 === 3 || inside(h.t, x1, y1) ? A : 0; if (v > best) { best = v; x = x1; y = y1; } }
+      const z = zAt(h, x, y);
       const below = H.some((o) => o !== h && x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1 && inside(o.t, x, y) && zAt(o, x, y) < z - 0.05);
       if (!below) set.add(h.i);
     });
@@ -1634,7 +1691,9 @@ body.noscroll{overflow:hidden}
       e.tMin = Math.min(...zs); e.tMax = Math.max(...zs);
       e.orientation = sector(e.az);
       // façade sur une ligne de séparation (bâtiment accolé, autre adresse) : mitoyenne
-      e.split = !!(b.splitLines || []).some((L) => [e.p1, e.p2].every((p) => Math.abs((p[0] - L.a[0]) * L.n[0] + (p[1] - L.a[1]) * L.n[1]) < 0.15));
+      e.split = !!(b.splitLines || []).some((L) => [e.p1, e.p2].every((p) => Math.abs((p[0] - L.a[0]) * L.n[0] + (p[1] - L.a[1]) * L.n[1]) < 0.15)
+        && (!L.seg || (() => { const l = Math.hypot(L.b[0] - L.a[0], L.b[1] - L.a[1]) || 1, t = (((e.p1[0] + e.p2[0]) / 2 - L.a[0]) * (L.b[0] - L.a[0]) + ((e.p1[1] + e.p2[1]) / 2 - L.a[1]) * (L.b[1] - L.a[1])) / l; return t > -0.1 && t < l + 0.1; })()));
+      e.cover = e.split && b.__root ? coverOf(b.__root, e, dz) : null;
       // profil du haut du mur (z max du mur à chaque abscisse) : sert à séparer façade et toiture
       e.top = []; const stp = Math.max(0.1, e.L / 80);
       for (let s = 0; s <= e.L + 1e-6; s += stp) {
@@ -1817,7 +1876,7 @@ body.noscroll{overflow:hidden}
       h.push([`Bâtiment voisin ${acc ? 'ACCOLÉ (façade commune probable)' : `à ${fmt(nb.dist)} m`} : ${fmt(nb.area, 1)} m² au sol, h ${fmt(nb.h)} m (EGID ${nb.id ?? '?'}). Non inclus.`,
         'Si accolé et non chauffé : passer le mur concerné en Contre non chauffé', acc ? 'Élevé' : 'Faible']);
     }
-    if ((b.splitLines || []).length) h.push([`Volume 3D séparé d'un bâtiment accolé (autre adresse) : ${b.splitLines.length} ligne(s) de coupe. Façade(s) sur la coupe = Contre chauffé par défaut.`, 'Confirmer le statut du voisin (chauffé / non chauffé)', 'Moyen']);
+    if ((b.splitLines || []).length) h.push([`Volume 3D séparé d'un bâtiment accolé (autre adresse) : ${b.splitLines.length} ligne(s) de coupe. Façade(s) sur la coupe = contre le voisin jusqu'à son toit, contre l'extérieur au-dessus.`, 'Confirmer le statut du voisin (chauffé / non chauffé)', 'Moyen']);
     else if (!neighbours.some((n) => n.dist < 0.3)) h.push(['Aucune mitoyenneté détectée : toutes les façades Contre extérieur.', 'Confirmer', 'Moyen']);
     h.push([`Source : swissBUILDINGS3D 3.0 (${b.props.HERKUNFT || ''} ${b.props.HERKUNFT_JAHR || ''}), précision décimétrique. Débords exclus (toiture avec débords : ${fmt(res.roofDebord)} m²). Volume hors-sol ≈ ${fmt(res.Vhs, 1)} m³ (info).`,
       "Contrôle ponctuel d'une cote sur place", 'Faible']);
@@ -2397,6 +2456,15 @@ body.noscroll{overflow:hidden}
         P.push({ key, kind: 'mur', edge: -1, band: 'ressaut', ter: 'hs', orientation: o2, plane: { poly: [[ring]], o: [l.A[0], l.A[1]], t: u }, area: A, def, type: adj[key] || def, zone: name, custom: !!name,
           label: `Mur de séparation avec la partie hors enveloppe (${fmt(Ln)} m)` }); }); }
     // intrusions (volume creusé depuis une façade : loggia, garage, passage couvert) : la façade recule de d sur [A,B] entre z0 et z1
+    // façade mitoyenne : contre le voisin (chauffé ou non) sous son toit, contre l'extérieur au-dessus
+    { const spl = extra && extra.split, NC1 = 'Contre non chauffé (non iso. e/o non étanch. à l\'air)', add = [];
+      P.forEach((p) => { if (p.kind !== 'mur' || p.def !== 'Contre chauffé') return; const e = p.edge >= 0 ? res.edges[p.edge] : null, w = !e && /^L\|\d+/.test(p.key) ? (res.roofWalls || [])[+p.key.split('|')[1]] : null; if (!(e && e.split) && !(w && w.split)) return;
+        if (spl && spl.nc) { p.def = NC1; p.type = adj[p.key] || NC1; }
+        if (!e || !e.cover || !p.poly || p.ter !== 'hs') return; let h, r; try { h = e.cover.length ? PC.intersection(p.poly, ...[e.cover.length > 1 ? PC.union(...e.cover) : e.cover[0]]) : []; r = e.cover.length ? PC.difference(p.poly, ...e.cover) : p.poly; } catch (err) { return; }
+        const Ah = mpArea(h), Ar = mpArea(r); if (Ar < 0.4) return; const lab = `${p.label} — au-dessus du voisin`;
+        if (Ah < 0.4) { p.def = 'Mur extérieur'; p.type = adj[p.key] || p.def; p.label = lab; return; }
+        const key = p.key + '|x', name = nm(key, p.zone); add.push(Object.assign({}, p, { key, poly: r, area: Ar, def: 'Mur extérieur', type: adj[key] || 'Mur extérieur', zone: name, label: lab })); p.poly = h; p.area = Ah; });
+      P.push(...add); }
     ((res.extru && res.extru.items) || []).filter((it) => (it.kind === 'int' || it.kind === 'up') && it.A && it.B && it.d > 0.05 && it.z1 > it.z0 + 0.05).forEach((it) => {
       const i = res.edges.findIndex((e) => segDist(it.A[0], it.A[1], e.p1[0], e.p1[1], e.p2[0], e.p2[1]) < 0.06 && segDist(it.B[0], it.B[1], e.p1[0], e.p1[1], e.p2[0], e.p2[1]) < 0.06); if (i < 0) return;
       const e = res.edges[i], sA = (it.A[0] - e.p1[0]) * e.u[0] + (it.A[1] - e.p1[1]) * e.u[1], sB = (it.B[0] - e.p1[0]) * e.u[0] + (it.B[1] - e.p1[1]) * e.u[1], s0 = Math.max(0, Math.min(sA, sB)), s1 = Math.min(e.L, Math.max(sA, sB)), L = s1 - s0, up = it.kind === 'up', d = up ? -it.d : it.d, z0 = it.z0, z1 = it.z1; if (L < 0.1) return;
@@ -2466,7 +2534,7 @@ body.noscroll{overflow:hidden}
   }
 
   const defB = (x) => (/^Mur extérieur|^Façade ventilée|^Toit|^Contre extérieur/.test(x.type) ? 1 : x.type === 'Contre chauffé' ? 0 : null);
-  const api = { rlExt, ringArea, cleanNubs, pocketBetween, extendBuilding, extrudeBuilding, extZ, azimuth, extRings, prismFromRoof, roofPanOf, roofLinks, segHitsPan, vcutsOf, edgeAt, edgeGrid, gableBase, nameKey, splitBuilding, splitBuildingPoly, computeFootprint, defB, bottomFaces, decompose, cecbLines, TYPES, OUT, counted, SECTORS, sector, sectorMargin, buildBuildings, pickBuilding, neighboursOf, analyse, groupsOf,
+  const api = { cutRing, joinRings, splitBuildingRegion, rlExt, ringArea, cleanNubs, pocketBetween, extendBuilding, extrudeBuilding, extZ, azimuth, extRings, prismFromRoof, roofPanOf, roofLinks, segHitsPan, vcutsOf, edgeAt, edgeGrid, gableBase, nameKey, splitBuilding, splitBuildingPoly, computeFootprint, defB, bottomFaces, decompose, cecbLines, TYPES, OUT, counted, SECTORS, sector, sectorMargin, buildBuildings, pickBuilding, neighboursOf, analyse, groupsOf,
     buildHypotheses, fillWorkbook, regblParse, fmt, r2 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Metre3D = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3073,7 +3141,8 @@ async function analyseBuilding(b, why, manual){
   S.bOrig = b; S.whyOrig = why; S.manualOrig = manual;
   // séparation d'un volume 3D partagé avec une autre adresse (lignes de coupe saisies sur le plan)
   const sp = S.extra.split;
-  if(sp && sp.uuid === b.props.UUID && sp.poly && sp.poly.length >= 3){ const r = C.splitBuildingPoly(b, sp.poly, sp.keep); if(r) b = r.kept; }
+  if(sp && sp.uuid === b.props.UUID && sp.region){ const r = C.splitBuildingRegion(b, sp.region, sp.keep); if(r) b = r.kept; }
+  else if(sp && sp.uuid === b.props.UUID && sp.poly && sp.poly.length >= 3){ const r = C.splitBuildingPoly(b, sp.poly, sp.keep); if(r) b = r.kept; }
   else if(sp && sp.uuid === b.props.UUID && sp.lines && sp.lines.length){ const r = C.splitBuilding(b, sp.lines, sp.keep); if(r) b = r.kept; }
   const xt = S.extra.extend;
   const xps = xt && xt.uuid === b.props.UUID ? (xt.polys || (xt.poly ? [xt.poly] : [])) : [];
@@ -3127,7 +3196,7 @@ function planSVG(forExport){
     rt.faces.forEach((t,i)=>{ if(bot.has(i)) return; const a=t[1].map((v,k)=>v-t[0][k]), c=t[2].map((v,k)=>v-t[0][k]), nz=a[0]*c[1]-a[1]*c[0], m=Math.hypot(a[1]*c[2]-a[2]*c[1], a[2]*c[0]-a[0]*c[2], nz); if(!m || Math.abs(nz)/m<0.05) return;
       s+=`<polygon points="${poly(t)}" fill="none" stroke="var(--muted)" stroke-width="${(fs*0.04).toFixed(3)}" opacity="0.7"/>`; }); }
   if(b.splitPoly && !forExport) s+=`<polygon points="${poly(b.splitPoly)}" fill="none" stroke="#a855f7" stroke-width="${(fs*0.12).toFixed(2)}" stroke-dasharray="${(fs*0.5).toFixed(2)} ${(fs*0.3).toFixed(2)}"><title>Emprise tracée (bâtiment isolé dans l'îlot)</title></polygon>`;
-  (b.splitPoly?[]:(b.splitLines||[])).forEach(L=>{ const ux=L.b[0]-L.a[0], uy=L.b[1]-L.a[1], m=Math.hypot(ux,uy)||1, e=12; const A=[L.a[0]-ux/m*e, L.a[1]-uy/m*e], B=[L.b[0]+ux/m*e, L.b[1]+uy/m*e];
+  (b.splitPoly?[]:(b.splitLines||[])).forEach(L=>{ const ux=L.b[0]-L.a[0], uy=L.b[1]-L.a[1], m=Math.hypot(ux,uy)||1, e=L.seg?0:12; const A=[L.a[0]-ux/m*e, L.a[1]-uy/m*e], B=[L.b[0]+ux/m*e, L.b[1]+uy/m*e];
     s+=`<line x1="${tx(A[0]).toFixed(2)}" y1="${ty(A[1]).toFixed(2)}" x2="${tx(B[0]).toFixed(2)}" y2="${ty(B[1]).toFixed(2)}" stroke="#a855f7" stroke-width="${(fs*0.15).toFixed(2)}" stroke-dasharray="${(fs*0.6).toFixed(2)} ${(fs*0.3).toFixed(2)}"/>`; });
   const colEx={'Nord':'#2563a8','Est':'#2f8f4e','Sud':'#c0392b','Ouest':'#d9822b'};
   res.edges.forEach(e=>{
@@ -3181,7 +3250,7 @@ function render(){
     <div><span>Ath / SRE</span><strong>${sre?fmt(Ath/sre):'—'}</strong></div></div>`;
   const rbA = rb && +rb.surface_sol, big = !b.splitPoly && !(b.splitLines||[]).length && ((rbA > 0 && b.fpArea > 1.8 * rbA) || (!rbA && b.fpArea > 600));
   h += `<div class="split"><div>${big ? `<div class="note" style="border-left:3px solid var(--crit-e,#c0392b);padding:4px 8px;margin-bottom:6px"><b>Volume 3D trop grand</b> : ${fmt(b.fpArea,0)} m² au sol${rbA > 0 ? ` pour ${fmt(rbA,0)} m² au RegBL` : ''}. Le modèle regroupe sans doute tout l'îlot (fréquent sur les anciennes tuiles, p. ex. Vaud) : utilisez <b>Tracer l'emprise du bâtiment</b> sur le fond cadastral.</div>` : ''}${planSVG(false)}<p class="note">Cliquez sur un bâtiment gris pour l'analyser à la place. Croix = point de l'adresse.</p>
-    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button type="button" class="ghost sm" id="emp-go" aria-pressed="${S.empMode?'true':'false'}" title="Le volume 3D couvre tout un îlot : tracez le contour du bâtiment sur le plan cadastral (clics sur les angles, accrochage aux angles du modèle 3D), on garde l'intérieur">▭ Tracer l'emprise du bâtiment</button><button type="button" class="ghost sm" id="sp-go" title="Le volume 3D englobe aussi une autre adresse : tracez la limite (2 clics sur le plan), on garde le côté de la croix">✂ Couper par une ligne</button><label class="sm" title="Les petits bouts de mur (< 0.5 m de large) qui dépassent aux angles sont supprimés automatiquement ; cochez pour les garder" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="keep-nubs" ${S.extra.keepNubs?'checked':''}> garder les petits appendices</label><button type="button" class="ghost sm" id="emp-add" aria-pressed="${S.empMode&&S.empAdd?'true':'false'}" title="Fermer un retrait : 2 clics sur les angles de part et d&#39;autre + Entrée. Ajouter une partie manquante : tracez la zone. La toiture prolonge les pans voisins.">＋ Combler / agrandir</button>${S.extra.extend?`<button type="button" class="ghost sm" id="emp-add-undo">Annuler l'ajout</button>`:''}${(b.splitLines||[]).length||b.splitPoly?`<button type="button" class="ghost sm" id="sp-undo">Annuler la séparation</button>`:''}<label class="note" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="cad-on"${S.cadastre?' checked':''}> Fond cadastre</label><span class="note" id="sp-msg" style="flex-basis:100%"></span></div></div><div class="col">`;
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button type="button" class="ghost sm" id="emp-go" aria-pressed="${S.empMode?'true':'false'}" title="Le volume 3D couvre tout un îlot : tracez le contour du bâtiment sur le plan cadastral (clics sur les angles, accrochage aux angles du modèle 3D), on garde l'intérieur">▭ Tracer l'emprise du bâtiment</button><button type="button" class="ghost sm" id="sp-go" >✂ Séparer un mitoyen</button><label class="sm" title="Les petits bouts de mur (< 0.5 m de large) qui dépassent aux angles sont supprimés automatiquement ; cochez pour les garder" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="keep-nubs" ${S.extra.keepNubs?'checked':''}> garder les petits appendices</label><button type="button" class="ghost sm" id="emp-add" aria-pressed="${S.empMode&&S.empAdd?'true':'false'}" title="Fermer un retrait : 2 clics sur les angles de part et d&#39;autre + Entrée. Ajouter une partie manquante : tracez la zone. La toiture prolonge les pans voisins.">＋ Combler / agrandir</button>${S.extra.extend?`<button type="button" class="ghost sm" id="emp-add-undo">Annuler l'ajout</button>`:''}${(b.splitLines||[]).length||b.splitPoly?`<button type="button" class="ghost sm" id="sp-undo">Annuler la séparation</button>`:''}<label class="note" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="cad-on"${S.cadastre?' checked':''}> Fond cadastre</label><span class="note" id="sp-msg" style="flex-basis:100%"></span></div></div><div class="col">`;
   h += `<div><h2>Éléments CECB</h2><div class="tablewrap"><table><thead><tr><th>Code</th><th>Élément</th><th class="n">Net m²</th></tr></thead><tbody>` +
     L.map(x=>`<tr><td class="mono" style="white-space:nowrap">${x.code}</td><td>${esc(x.name.replace(' (3D)',''))}<div class="note">${esc(x.type)}</div></td><td class="n">${fmt(x.net)}</td></tr>`).join('') +
     `</tbody></table></div><p class="note">Ce sont les lignes exportées. Pour changer le type d'un mur ou d'un pan : onglet <b>2 Enveloppe 3D</b>. Fenêtres non saisies : onglet <b>3</b>.</p></div>`;
@@ -7131,8 +7200,9 @@ const TIPS = [
   ['#dl-s', 'Plan SVG', 'Télécharge le plan coté de l\'emprise en dessin vectoriel.'],
   ['#dl-j', 'JSON', 'Données brutes de l\'analyse, pour contrôle ou pour un autre programme.'],
   ['#emp-go', 'Tracer l\'emprise', 'Quand la 3D couvre plusieurs bâtiments accolés : dessinez le contour du vôtre sur le plan. Seule cette partie est gardée.'],
-  ['#sp-go', 'Couper par une ligne', 'Quand la 3D englobe aussi le voisin : 2 clics sur la limite, puis choisissez le côté à garder.'],
+  ['#sp-go', 'Séparer un mitoyen', 'Quand la 3D englobe aussi le voisin : tracez la limite, puis cliquez les parties à garder.'],
   ['#keep-nubs,label:has(#keep-nubs)', 'Petits appendices', 'Les bouts de mur de moins de 0.5 m qui dépassent aux angles sont supprimés. Cochez si ce sont de vrais volumes.'],
+  ['[data-km=cut]', 'Tracer la limite', 'Glissez d\'une façade à l\'autre, le long du mur mitoyen. Seule la partie traversée est coupée.'], ['[data-km=pick]', 'Choisir les parties', 'Cliquez une partie pour la garder (vert) ou la retirer (gris).'], ['#k-nc', 'Voisin', 'Le mur mitoyen devient « contre chauffé » ou « contre non chauffé », jusqu\'au toit du voisin.'],
   ['#emp-add', 'Combler / agrandir', 'Ferme un retrait qui n\'existe pas en réalité : cliquez les angles de part et d\'autre, puis Entrée.'],
   ['#cad-on,label:has(#cad-on)', 'Fond cadastre', 'Affiche le plan cadastral sous l\'emprise, pour vérifier les limites.'],
   ['#c-gl,label:has(#c-gl)', 'Ligne de terre droite', 'Relie les deux angles de chaque façade par une droite au lieu de suivre toutes les bosses du terrain.'],
@@ -7486,29 +7556,59 @@ $('d3-dae').onclick = exportDae;
 
 
 // ============================================================ séparation d'un volume 3D partagé (autre adresse accolée)
+// ============================================================ séparer un mitoyen : tracer la limite, puis choisir les parties à garder
+function cutStart(){ if(!S.bOrig || !S.res || document.querySelector('.cutp')) return; const root = S.bOrig, fp = root.footprint; if(!fp) return;
+  const old = S.extra.split && S.extra.split.uuid === root.props.UUID ? S.extra.split : null;
+  const xs = fp.map((q) => q[0]), ys = fp.map((q) => q[1]), O = [Math.round(Math.min(...xs)), Math.round(Math.max(...ys))], loc = (q) => [q[0] - O[0], O[1] - q[1]], wld = (q) => [O[0] + q[0], O[1] - q[1]];
+  const K = { cuts: old ? (old.cuts || (old.region ? [] : old.lines) || []).map((c) => ({ a: c.a.slice(), b: c.b.slice() })) : [], parts: [], keep: new Set(), mode: 'cut', A: null, cur: null, drag: null, nc: !!(old && old.nc) };
+  const F = fp.map(loc), w = Math.max(...F.map((q) => q[0])), h = Math.max(...F.map((q) => q[1])), m = Math.max(4, Math.max(w, h) * 0.15); K.vb = [-m, -m, w + 2 * m, h + 2 * m];
+  // murs et arêtes de toit de la maquette : repères pour trouver la limite, et points d'accroche
+  const bot = C.bottomFaces(root), seg = new Map(), kk = (q) => q.map((v) => v.toFixed(2)).join(); root.faces.forEach((t, i) => { if(bot.has(i)) return; const L = t.map((p) => loc(p)), ar = Math.abs(C.ringArea(L)), wall = ar < 0.02; if(wall){ let a = L[0], b = L[0], d = 0; L.forEach((p) => L.forEach((q) => { const l = Math.hypot(p[0] - q[0], p[1] - q[1]); if(l > d){ d = l; a = p; b = q; } })); if(d > 0.3) seg.set([kk(a), kk(b)].sort().join('|'), { a, b, w: true }); } });
+  const walls = [...seg.values()].filter((q) => { const c = [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2]; return !F.some((p, i) => { const r = F[(i + 1) % F.length], dx = r[0] - p[0], dy = r[1] - p[1], l = Math.hypot(dx, dy) || 1, t = ((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / l; return t > 0 && t < l && Math.abs((c[0] - p[0]) * dy - (c[1] - p[1]) * dx) / l < 0.15; }); });
+  const SP = [...F, ...walls.flatMap((q) => [q.a, q.b])], SL = [...F.map((p, i) => ({ a: p, b: F[(i + 1) % F.length] })), ...walls], adr = loc([S.sel.E, S.sel.N]);
+  const d = document.createElement('div'); d.className = 'gdp cutp';
+  d.innerHTML = `<div class="gdb"><b>Séparer un mitoyen</b><span class="tb"><button type="button" class="tool" data-km="cut">1 · Tracer la limite</button><button type="button" class="tool" data-km="pick">2 · Choisir les parties</button></span><button type="button" class="ghost sm" id="k-undo">↶ Enlever la dernière coupe</button><label style="display:inline-flex;gap:5px;align-items:center;font-weight:400"><input type="checkbox" id="k-cad" ${S.cadastre === false ? '' : 'checked'}> cadastre</label>
+    <span class="gde"><button type="button" id="k-ok">✓ Valider</button><button type="button" class="ghost" id="k-no">Annuler</button></span></div><div class="gdr"><span class="gdh" aria-live="polite"></span><label style="display:inline-flex;gap:6px;align-items:center;font-weight:400">voisin <select id="k-nc"><option value="0">chauffé</option><option value="1"${K.nc ? ' selected' : ''}>non chauffé</option></select></label></div><svg></svg>`;
+  document.body.appendChild(d); const sv = d.querySelector('svg'), q$ = (x) => d.querySelector(x), px = () => 1 / sv.getScreenCTM().a, pos = (ev) => { const M = sv.getScreenCTM().inverse(); return [M.a * ev.clientX + M.e, M.d * ev.clientY + M.f]; };
+  const inner = (r) => { const c = [r.reduce((t, q) => t + q[0], 0) / r.length, r.reduce((t, q) => t + q[1], 0) / r.length]; if(gdIn(r, c)) return c; let b = c, bw = 0; const y0 = Math.min(...r.map((q) => q[1])), y1 = Math.max(...r.map((q) => q[1])); for(let k = 1; k < 20; k++){ const y = y0 + (y1 - y0) * k / 20, X = []; r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if((p[1] > y) !== (q[1] > y)) X.push(p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1])); }); X.sort((u, v) => u - v); for(let i = 0; i + 1 < X.length; i += 2) if(X[i + 1] - X[i] > bw){ bw = X[i + 1] - X[i]; b = [(X[i] + X[i + 1]) / 2, y]; } } return b; };
+  const build = (pts) => { let P = [fp.map((q) => q.slice())]; K.cuts.forEach((c) => { P = P.flatMap((r) => C.cutRing(r, c.a, c.b)); }); K.parts = P.map((r) => { const l = r.map(loc); return { r, l, c: inner(l), A: Math.abs(C.ringArea(r)) }; });
+    K.keep = new Set(); (pts || []).forEach((q) => { const i = K.parts.findIndex((x) => gdIn(x.l, q)); if(i >= 0) K.keep.add(i); }); if(!K.keep.size){ let i = K.parts.findIndex((x) => gdIn(x.l, adr)); if(i < 0){ let b = Infinity; K.parts.forEach((x, k) => { const t = Math.hypot(x.c[0] - adr[0], x.c[1] - adr[1]); if(t < b){ b = t; i = k; } }); } K.keep.add(i); } };
+  const snap = (q, ev) => { if(ev.altKey) return { q, k: '' }; const z = px(); let b = null, t = 13 * z; SP.forEach((c) => { const l = Math.hypot(c[0] - q[0], c[1] - q[1]); if(l < t){ t = l; b = c; } }); if(b) return { q: b.slice(), k: 'angle' };
+    t = 10 * z; SL.forEach((g) => { const dx = g.b[0] - g.a[0], dy = g.b[1] - g.a[1], L2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((q[0] - g.a[0]) * dx + (q[1] - g.a[1]) * dy) / L2)), l = Math.hypot(q[0] - g.a[0] - k * dx, q[1] - g.a[1] - k * dy); if(l < t){ t = l; b = [g.a[0] + k * dx, g.a[1] + k * dy]; } }); return b ? { q: b, k: 'mur' } : { q, k: '' }; };
+  const draw = (txt) => { const v = K.vb; sv.setAttribute('viewBox', v.join(' ')); const z = px(), f = 13 * z, pg = (r) => r.map((q) => q.map((u) => u.toFixed(3)).join()).join(' '); let o = '';
+    if(q$('#k-cad').checked){ const n = 60, x0 = -m - 20, y0 = -m - 20, W = w + 2 * m + 40, H = h + 2 * m + 40, a = wld([x0, y0 + H]), b = wld([x0 + W, y0]), pw = Math.round(Math.min(2400, W * n)), ph = Math.round(pw * H / W); o += `<image href="https://wms.geo.admin.ch/?SERVICE=WMS&amp;VERSION=1.3.0&amp;REQUEST=GetMap&amp;LAYERS=ch.kantone.cadastralwebmap-farbe&amp;STYLES=&amp;CRS=EPSG:2056&amp;BBOX=${a[0].toFixed(2)},${a[1].toFixed(2)},${b[0].toFixed(2)},${b[1].toFixed(2)}&amp;WIDTH=${pw}&amp;HEIGHT=${ph}&amp;FORMAT=image/png&amp;TRANSPARENT=true" x="${x0}" y="${y0}" width="${W}" height="${H}" preserveAspectRatio="none" opacity=".85"/>`; }
+    K.parts.forEach((x, i) => { const on = K.keep.has(i); o += `<polygon points="${pg(x.l)}" data-i="${i}" class="kp ${on ? 'on' : 'off'}" stroke-width="${2 * z}"/>`; });
+    walls.forEach((g) => { o += `<line x1="${g.a[0]}" y1="${g.a[1]}" x2="${g.b[0]}" y2="${g.b[1]}" class="kw" stroke-width="${2 * z}"/>`; });
+    const lb = (c, t, cl) => `<text x="${c[0].toFixed(3)}" y="${(c[1] + f * 0.35).toFixed(3)}" font-size="${f.toFixed(3)}" text-anchor="middle" class="${cl}">${t}</text>`;
+    if(K.parts.length > 1) K.parts.forEach((x, i) => { const on = K.keep.has(i); o += lb([x.c[0], x.c[1] - f * 0.6], on ? '✓ gardé' : 'voisin', 'b' + (on ? ' vt' : ' mu')) + lb([x.c[0], x.c[1] + f * 0.7], fmt(x.A, 0) + ' m²', on ? 'vt' : 'mu'); });
+    o += `<path d="M${adr[0] - 7 * z} ${adr[1]}h${14 * z}M${adr[0]} ${adr[1] - 7 * z}v${14 * z}" class="ka" stroke-width="${2.5 * z}"/>`;
+    if(K.mode === 'cut'){ if(K.A && K.cur) o += `<line x1="${K.A[0]}" y1="${K.A[1]}" x2="${K.cur[0]}" y2="${K.cur[1]}" class="kl" stroke-width="${3 * z}"/>` + lb([(K.A[0] + K.cur[0]) / 2, (K.A[1] + K.cur[1]) / 2 - f], fmt(Math.hypot(K.cur[0] - K.A[0], K.cur[1] - K.A[1])) + ' m', 'b'); if(K.cur) o += `<circle cx="${K.cur[0]}" cy="${K.cur[1]}" r="${(K.sk ? 7 : 4) * z}" class="kc${K.sk ? ' on' : ''}" stroke-width="${2 * z}"/>`; }
+    sv.innerHTML = o; sv.style.cursor = K.mode === 'cut' ? 'crosshair' : 'pointer'; d.querySelectorAll('[data-km]').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.km === K.mode ? 'true' : 'false'); }); q$('[data-km=pick]').disabled = K.parts.length < 2; q$('#k-undo').disabled = !K.cuts.length;
+    const A = [...K.keep].reduce((t, i) => t + K.parts[i].A, 0); q$('.gdh').textContent = txt || (K.mode === 'cut' ? (K.A ? 'Cliquez le 2e point de la limite.' : K.cuts.length ? 'Tracez une autre limite, ou passez à « Choisir les parties ».' : 'Tracez la limite avec le voisin : glissez, ou cliquez 2 points. Traits bruns : murs de la maquette, le tracé s\'y accroche.') : `Cliquez une partie pour la garder ou la retirer. Gardé : ${fmt(A, 0)} m² au sol.`); };
+  const close = () => { d.remove(); document.removeEventListener('keydown', key, true); }, setMode = (k) => { K.mode = k; K.A = null; K.cur = null; draw(); }, kept = () => [...K.keep].map((i) => K.parts[i].c);
+  const addCut = (a, b) => { K.A = null; const c = { a: wld(a), b: wld(b) }, n0 = K.parts.length, kp = kept(); K.cuts.push(c); build(); if(K.parts.length === n0){ K.cuts.pop(); build(kp); draw('Cette ligne ne traverse pas le bâtiment. Tracez-la d\'une façade à l\'autre.'); return; }
+    if(n0 > 1){ const cp = K.parts; const old0 = K.prev; K.keep = new Set(); cp.forEach((x, i) => { if(old0.some((r) => gdIn(r, x.c))) K.keep.add(i); }); }   // les parties déjà choisies le restent
+    setMode('pick'); };
+  sv.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  sv.addEventListener('wheel', (ev) => { ev.preventDefault(); const q = pos(ev), k = ev.deltaY > 0 ? 1.15 : 1 / 1.15, v = K.vb; if(v[2] * k < 3 || v[2] * k > 600) return; K.vb = [q[0] - (q[0] - v[0]) * k, q[1] - (q[1] - v[1]) * k, v[2] * k, v[3] * k]; draw(); }, { passive: false });
+  sv.addEventListener('pointerdown', (ev) => { sv.setPointerCapture(ev.pointerId); if(ev.button !== 0){ K.drag = { pan: 1, x: ev.clientX, y: ev.clientY, vb: K.vb.slice(), z: px() }; return; } const q = pos(ev);
+    if(K.mode === 'pick'){ const i = K.parts.findIndex((x) => gdIn(x.l, q)); if(i >= 0){ if(K.keep.has(i)){ if(K.keep.size > 1) K.keep.delete(i); else if(K.parts.length === 2){ K.keep = new Set([1 - i]); } else { draw('Il faut garder au moins une partie : cliquez d\'abord celle que vous voulez.'); return; } } else K.keep.add(i); draw(); } return; }
+    K.prev = [...K.keep].map((i) => K.parts[i].l); const s = snap(q, ev).q; if(!K.A){ K.A = s; K.drag = { n: 1 }; } else K.drag = { n: 2 }; K.cur = s; draw(); });
+  sv.addEventListener('pointermove', (ev) => { const g = K.drag; if(g && g.pan){ K.vb = [g.vb[0] - (ev.clientX - g.x) * g.z, g.vb[1] - (ev.clientY - g.y) * g.z, g.vb[2], g.vb[3]]; draw(); return; } if(K.mode !== 'cut') return; const s = snap(pos(ev), ev); K.cur = s.q; K.sk = s.k; draw(); });
+  sv.addEventListener('pointerup', (ev) => { const g = K.drag; K.drag = null; if(!g || g.pan || K.mode !== 'cut' || !K.A) return; const s = snap(pos(ev), ev).q; if(Math.hypot(s[0] - K.A[0], s[1] - K.A[1]) > 0.5) addCut(K.A, s); else draw(); });
+  const key = (e) => { if(!$('man').hidden && $('man').contains(e.target)) return; if(e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); if(K.A){ K.A = null; draw(); } else close(); } else if(e.key === 'Enter' && e.target.tagName !== 'BUTTON'){ e.preventDefault(); e.stopImmediatePropagation(); ok(); } }; document.addEventListener('keydown', key, true);
+  const ok = () => { const nc = $('k-nc').value === '1'; if(K.parts.length < 2 || K.keep.size === K.parts.length){ if(!K.cuts.length && !old){ close(); return; } S.extra.split = null; close(); exApply(true, 'Bâtiment entier gardé, sans séparation.'); return; }
+    const R = [...K.keep].map((i) => K.parts[i].r), region = R.length > 1 ? C.joinRings(R) : R[0]; if(!region){ draw('Les parties gardées doivent se toucher. Retirez celle qui est isolée.'); return; }
+    const kp = wld(inner(region.map(loc))), r = C.splitBuildingRegion(root, region, kp); if(!r){ draw('Découpe impossible à cet endroit : déplacez un peu la limite.'); return; }
+    S.extra.split = { uuid: root.props.UUID, keep: kp, region: region.map((q) => [+q[0].toFixed(4), +q[1].toFixed(4)]), cuts: K.cuts, keepPts: [...K.keep].map((i) => wld(K.parts[i].c)), nc }; close();
+    exApply(true, `Séparation : ${fmt(root.fpArea, 0)} → ${fmt(r.kept.fpArea, 0)} m² au sol, voisin ${nc ? 'non chauffé' : 'chauffé'}.`); };
+  $('k-ok').onclick = ok; $('k-no').onclick = close; $('k-cad').onchange = () => { S.cadastre = $('k-cad').checked; draw(); }; $('k-undo').onclick = () => { K.cuts.pop(); build(kept()); setMode(K.parts.length > 1 ? 'pick' : 'cut'); }; d.querySelectorAll('[data-km]').forEach((b) => { b.onclick = () => setMode(b.dataset.km); });
+  build(old && old.keepPts ? old.keepPts.map(loc) : null); if(K.parts.length > 1) K.mode = 'pick'; draw(); }
 window.wireSplit = function(R){
   const svg = R.querySelector('svg.plan'), go = $('sp-go'), un = $('sp-undo'), msg = $('sp-msg'); if(!svg || !go) return;
-  const pts = [];
   const toEN = (ev) => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse());
     return [q.x + (+svg.dataset.x0), (+svg.dataset.y1) - q.y]; };
-  go.onclick = () => { S.splitMode = !S.splitMode; pts.length = 0; svg.style.cursor = S.splitMode ? 'crosshair' : '';
-    go.setAttribute('aria-pressed', S.splitMode ? 'true' : 'false');
-    msg.textContent = S.splitMode ? 'Cliquez 2 points sur la limite entre les deux adresses (Échap : annuler). On garde le côté de la croix.' : ''; };
-  svg.addEventListener('click', (ev) => {
-    if(!S.splitMode) return; ev.stopPropagation(); ev.preventDefault(); let p = toEN(ev);
-    // accroche aux angles du volume 3D (≤ 1 m) : coupe exactement dans l'alignement d'un mur existant
-    { const fpo = (S.bOrig && S.bOrig.footprint) || []; let bd = 1, bq = null; fpo.forEach((q) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if(d < bd){ bd = d; bq = q; } }); if(bq) p = [bq[0], bq[1]]; }
-    pts.push(p);
-    const ns = 'http://www.w3.org/2000/svg', c = document.createElementNS(ns, 'circle'), k = +svg.viewBox.baseVal.width / 120;
-    c.setAttribute('cx', p[0] - (+svg.dataset.x0)); c.setAttribute('cy', (+svg.dataset.y1) - p[1]); c.setAttribute('r', k); c.setAttribute('fill', '#a855f7'); svg.appendChild(c);
-    if(pts.length < 2){ msg.textContent = '2e point…'; return; }
-    S.splitMode = false; svg.style.cursor = '';
-    const root = S.bOrig, sp = S.extra.split && S.extra.split.uuid === root.props.UUID ? S.extra.split : { uuid: root.props.UUID, keep: [S.sel.E, S.sel.N], lines: [] };
-    sp.lines.push({ a: pts[0], b: pts[1] }); S.extra.split = sp;
-    const test = C.splitBuilding(root, sp.lines, sp.keep);
-    if(!test){ sp.lines.pop(); msg.textContent = 'Coupe impossible : la ligne ne traverse pas le bâtiment du côté de la croix.'; return; }
-    exApply(true, `Séparation : emprise ${fmt(root.fpArea)} → ${fmt(test.kept.fpArea)} m².`);
-  }, true);
+  go.onclick = () => cutStart();
   if(un) un.onclick = () => { S.extra.split = null; S.empMode = false; exApply(true, 'Séparation annulée.'); };
   const cad = $('cad-on'); if(cad) cad.onchange = () => { S.cadastre = cad.checked; render(); };
   // ---- tracé de l'emprise (polygone) : le bâtiment est isolé dans un volume 3D qui couvre tout l'îlot
@@ -7561,7 +7661,6 @@ window.wireSplit = function(R){
   S.empKey = (e) => { if(!S.empMode) return; if(e.key === 'Enter'){ e.preventDefault(); finish(); } else if(e.key === 'Backspace'){ e.preventDefault(); ep.pop(); redraw(); } else if(e.key === 'Escape'){ S.empMode = false; S.empPts = []; render(); } };
 };
 document.addEventListener('keydown', (e) => { if(S.empKey) S.empKey(e); });
-document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && S.splitMode){ S.splitMode = false; const m = $('sp-msg'); if(m) m.textContent = ''; const sv = document.querySelector('#res svg.plan'); if(sv) sv.style.cursor = ''; } });
 
 })();
 </script>
