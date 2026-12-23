@@ -146,6 +146,15 @@ input.th.cat,input.thw.cat{background:color-mix(in srgb,var(--accent-soft) 60%,t
 /* plans */
 .toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
 .toolbar .sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
+.d3bar .tgrp{display:inline-flex}.d3bar .tgrp .tool{border-radius:0;margin-left:-1px;padding:8px 10px;font-size:13px}.d3bar .tgrp .tool:first-child{border-radius:var(--radius) 0 0 var(--radius);margin-left:0}.d3bar .tgrp .tool:last-child{border-radius:0 var(--radius) var(--radius) 0}.d3bar .tgrp .tool:only-child{border-radius:var(--radius)}
+.d3bar .tool[aria-pressed=true]{position:relative;z-index:1;background:var(--accent);color:var(--accent-ink)}
+.d3bar{gap:8px}.d3bar .tright{display:inline-flex;gap:8px;margin-left:auto;align-items:center}.d3bar .tright>button,.d3bar .menu summary{padding:8px 10px;font-size:13px}.d3bar label{margin:0}
+.menu{position:relative}.menu summary{list-style:none}.menu summary::-webkit-details-marker{display:none}.menu>div{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:flex;flex-direction:column;gap:4px;min-width:170px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#d3-help{max-width:820px;width:calc(100% - 40px);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);padding:16px 20px;font-size:13px}#d3-help::backdrop{background:rgba(0,0,0,.45)}
+#d3-help .hh{display:flex;justify-content:space-between;align-items:center;font-size:16px}#d3-help .hcols{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}#d3-help h3{margin:12px 0 4px;font-size:13px;color:var(--accent)}
+#d3-help dl{display:grid;grid-template-columns:120px 1fr;gap:3px 10px;margin:0}#d3-help dt{font-weight:600}#d3-help dd{margin:0}
+.grid.folded{grid-template-columns:minmax(0,1fr)}.grid.folded>.col{display:none}
+.foldbar{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:13px}.foldbar[hidden]{display:none}.foldbar .st{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}.foldbar .st.err{color:#c92a2a;white-space:normal}
 .tool{background:var(--surface);color:var(--ink);border-color:var(--line)}
 .tool[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 select,input[type=number]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);padding:7px 8px;min-width:0}
@@ -241,7 +250,7 @@ body.noscroll{overflow:hidden}
   <!-- ------------------------------------------------ colonne commande -->
   <div class="col">
     <section class="panel">
-      <h2>1 · Bâtiment</h2>
+      <h2 style="display:flex;justify-content:space-between;align-items:center">1 · Bâtiment <button type="button" class="ghost sm" id="side-fold" title="Replier cette colonne pour agrandir la 3D">« Replier</button></h2>
       <form id="f-search" autocomplete="off">
         <label for="q">Adresse ou coordonnées MN95 (E N)</label>
         <div class="row">
@@ -311,6 +320,7 @@ body.noscroll{overflow:hidden}
 
   <!-- ------------------------------------------------ colonne résultats -->
   <main class="panel" id="out">
+    <div class="foldbar" id="foldbar" hidden><button type="button" class="ghost sm" id="fb-open" title="Afficher l'adresse, la tuile et le dossier">☰ Bâtiment et dossier</button><b id="fb-adr"></b><span class="st" id="fb-st"></span><button type="button" class="ghost sm" id="fb-save">Enregistrer</button></div>
     <ol class="guide" id="guide" aria-label="Prochaine étape"></ol>
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected="true" data-tab="t-res" id="tb-res"><b>1</b> Bâtiment</button>
@@ -338,21 +348,33 @@ body.noscroll{overflow:hidden}
     </section>
 
     <section id="t-3d" role="tabpanel" hidden>
-      <p class="tip"><b>Vérifiez l'enveloppe.</b> Chaque couleur = un type CECB. Cliquez un mur ou un pan pour changer son type (contre terrain, non chauffé, hors enveloppe…). Le tableau dessous = les lignes exportées.</p>
-      <div class="toolbar">
-        <button type="button" class="tool" data-view="cecb" aria-pressed="true">Décomposition CECB</button>
-        <button type="button" class="tool" data-view="ori" aria-pressed="false">Orientations</button>
-        <button type="button" class="tool" id="d3-hcut" aria-pressed="false" title="Clic sur une façade : coupe à cette hauteur sur toutes les façades (le pignon reste entier). Glisser une coupe pour la déplacer.">✂ Coupe horizontale</button>
-        <button type="button" class="tool" id="d3-pp" aria-pressed="false" title="Cliquez-glissez un morceau de façade : vers l'extérieur = extension, vers l'intérieur = creux (loggia, garage, passage couvert)">⇕ Pousser / tirer</button>
-        <button type="button" class="tool" id="d3-meas" aria-pressed="false" title="Mesurette : cliquez 2 points sur le bâtiment (accroche aux angles). Distance, longueur en plan et dénivelé. Échap : effacer">📏 Mesurer</button>
-        <button type="button" class="tool" id="d3-vcut" aria-pressed="false" title="Clic sur une façade : coupe verticale de cette façade seulement (accroche aux angles et aux tableaux de fenêtres)">✂ Coupe verticale</button>
-        <label class="note" style="display:inline-flex;gap:4px;align-items:center" title="En posant une coupe verticale : la poser aussi sur la façade d'en face, au même alignement, et couper la toiture et les planchers entre les deux"><input type="checkbox" id="d3-vpair" checked> en face + toiture</label>
-        <button type="button" class="tool" id="d3-wmode" aria-pressed="false" title="Poser, déplacer et dupliquer des fenêtres directement sur les façades">▭ Fenêtres</button>
-        <button type="button" class="ghost sm" id="d3-pdf" title="PDF : une page par façade (élévation colorée à l'échelle + légende) et la vue 3D">⎙ Façades PDF</button>
-        <button type="button" class="ghost sm" id="d3-max" title="Agrandir la vue 3D à toute la fenêtre (Échap pour revenir)">⛶ Plein écran</button>
-        <button type="button" class="ghost sm" id="d3-dae" title="Fichier COLLADA (.dae) : Fichier › Importer dans SketchUp">Export SketchUp (.dae)</button>
-        <span class="note" id="d3-hint">Clic sur une paroi : un seul morceau · Ctrl (⌘) + clic : ajouter / retirer un morceau · Maj + clic : tout l'élément CECB · les éléments hors enveloppe sont transparents, le clic passe à travers (Alt + clic : les sélectionner) · Suppr : supprimer la coupe ou la fenêtre sélectionnée, ou mettre la paroi hors enveloppe · glisser : tourner · clic droit : déplacer</span>
+      <div class="toolbar d3bar">
+        <span class="tgrp" role="group" aria-label="Regarder">
+          <button type="button" class="tool" id="d3-tsel" aria-pressed="true" title="Sélectionner une paroi, une fenêtre ou une ligne (S)">↖ Sélectionner</button>
+          <button type="button" class="tool" id="d3-meas" aria-pressed="false" title="Mesurer : longueurs enchaînées et surfaces (M)">📏 Mesurer</button></span>
+        <span class="tgrp" role="group" aria-label="Modifier">
+          <button type="button" class="tool" id="d3-hcut" aria-pressed="false" title="Coupe horizontale sur toutes les façades ; sur le toit : plancher des combles (H)">⬌ Coupe horiz.</button>
+          <button type="button" class="tool" id="d3-vcut" aria-pressed="false" title="Coupe verticale d'une façade (V)">⬍ Coupe vert.</button>
+          <button type="button" class="tool" id="d3-rdiv" aria-pressed="false" title="Diviser le toit en 2 clics (D)">⌂ Diviser le toit</button>
+          <button type="button" class="tool" id="d3-pp" aria-pressed="false" title="Glisser une façade : vers l'extérieur = extension, vers l'intérieur = creux (P)">⇕ Pousser / tirer</button></span>
+        <span class="tgrp" role="group" aria-label="Ouvertures"><button type="button" class="tool" id="d3-wmode" aria-pressed="false" title="Poser, déplacer et dupliquer des fenêtres (F)">▭ Fenêtres</button></span>
+        <label class="note" id="d3-vpair-l" hidden title="Poser aussi la coupe sur la façade d'en face, au même alignement, et couper la toiture et les planchers entre les deux"><input type="checkbox" id="d3-vpair" checked> en face + toiture</label>
+        <span class="tright">
+          <span class="tgrp" role="group" aria-label="Couleurs"><button type="button" class="tool" data-view="cecb" aria-pressed="true" title="Couleurs par type CECB">Types</button><button type="button" class="tool" data-view="ori" aria-pressed="false" title="Couleurs par orientation">Orientations</button></span>
+          <details class="menu" id="d3-exp"><summary class="btn ghost">Exporter ▾</summary><div>
+            <button type="button" class="ghost" id="d3-pdf" title="Une page par façade (élévation colorée à l'échelle + légende) et la vue 3D">Façades en PDF</button>
+            <button type="button" class="ghost" id="d3-dae" title="Fichier COLLADA : Fichier › Importer dans SketchUp">SketchUp (.dae)</button></div></details>
+          <button type="button" class="ghost" id="d3-max" title="Agrandir la vue 3D à toute la fenêtre (Échap pour revenir)">⛶ Plein écran</button>
+          <button type="button" class="ghost" id="d3-helpb" title="Aide et raccourcis (?)" aria-label="Aide et raccourcis">?</button></span>
       </div>
+      <dialog id="d3-help" aria-labelledby="d3-helpt"><div class="hh"><b id="d3-helpt">Aide et raccourcis</b><button type="button" class="ghost sm" id="d3-helpx">Fermer</button></div>
+        <div class="hcols">
+          <div><h3>Vue</h3><dl><dt>Glisser</dt><dd>tourner</dd><dt>Clic droit + glisser</dt><dd>déplacer</dd><dt>Molette</dt><dd>zoomer</dd></dl>
+            <h3>Sélection</h3><dl><dt>Clic</dt><dd>un morceau (paroi ou fenêtre)</dd><dt>Ctrl + clic</dt><dd>ajouter / retirer</dd><dt>Maj + clic</dt><dd>tout l'élément CECB</dd><dt>Alt + clic</dt><dd>sélectionner un élément hors enveloppe (transparent)</dd><dt>Suppr</dt><dd>mettre la paroi hors enveloppe, ou enlever la ligne ou la fenêtre choisie</dd><dt>Maj + Suppr</dt><dd>enlever toute la ligne de coupe, pas seulement le fragment</dd></dl></div>
+          <div><h3>Outils</h3><dl><dt>S</dt><dd>sélectionner</dd><dt>M</dt><dd>mesurer</dd><dt>H</dt><dd>coupe horizontale</dd><dt>V</dt><dd>coupe verticale</dd><dt>D</dt><dd>diviser le toit</dd><dt>P</dt><dd>pousser / tirer</dd><dt>F</dt><dd>fenêtres</dd><dt>Échap</dt><dd>annuler l'action, puis quitter l'outil</dd></dl>
+            <h3>Pendant un outil</h3><dl><dt>Maj</dt><dd>mesure : bloquer un axe · tracé au sol : angle droit · glisser : pas de 10 cm · 2e point du toit : couper seulement entre les 2 points</dd><dt>Entrée</dt><dd>terminer la mesure, fermer le tracé</dd><dt>Retour arrière</dt><dd>enlever le dernier point</dd><dt>T</dt><dd>relier la coupe verticale choisie à la toiture</dd><dt>Ctrl + glisser</dt><dd>dupliquer une fenêtre</dd></dl>
+            <h3>Général</h3><dl><dt>Ctrl + Z / Y</dt><dd>annuler / rétablir</dd><dt>?</dt><dd>cette aide</dd></dl></div>
+        </div></dialog>
       <div class="v3dwrap"><div class="v3d" id="v3d"><div class="empty" id="v3d-empty" style="padding-top:120px">La vue 3D apparaît après l'analyse d'un bâtiment.</div>
         <div class="d3edit" id="d3-edit" aria-live="polite"></div><div class="d3tip" id="d3-tip" aria-live="polite"></div></div>
         <div class="d3side"><div class="d3win" id="d3-measlist" hidden></div><div class="d3wiz" id="d3-wiz"></div><div class="d3win" id="d3-win"></div><aside class="legend" id="d3-legend" aria-label="Légende des couleurs"></aside></div></div>
@@ -3094,7 +3116,7 @@ document.querySelectorAll('.tabs button').forEach((bt) => bt.addEventListener('c
 function showTab(id){
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === id ? 'true' : 'false'));
   TABS.forEach((t) => { $(t).hidden = t !== id; });
-  if(id === 't-3d'){ show3D(); S.v3dSeen = true; renderGuide(); }
+  if(id === 't-3d'){ if(S.res && !S.foldUser && !S.foldAuto){ S.foldAuto = true; sideFold(true); } show3D(); S.v3dSeen = true; renderGuide(); }
   if(id === 't-cecb') renderCecbTab();
   if(id === 't-plans') resizeViewer();
   if(id === 't-ext'){ $('ex-cad').checked = !!S.cadastre; renderExtru(); }
@@ -5163,7 +5185,7 @@ function renderDecomp(){
   const DC = T3 && T3.dc; if(!DC) return;
   const ps = selInfo(), box = $('d3-edit'), wsl = winSelInfo();
   if(wsl.length && !ps.length) renderWinBox(box, wsl);
-  else if(!ps.length){ box.innerHTML = `<div class="note">Cliquez un mur ou un pan de toit (Ctrl/⌘ + clic : plusieurs morceaux · Maj + clic : tout l'élément CECB).</div>
+  else if(!ps.length){ box.innerHTML = `<div class="note">Cliquez une paroi ou une fenêtre pour changer son type.</div>
     <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${DC.pieces.filter((p) => p.kind === 'plafond' || p.kind === 'sol').map((p) => `<button type="button" class="ghost sm" data-pick="${p.key}">${p.kind === 'sol' ? (/^S\|o/.test(p.key) ? 'Plancher sur l\'extérieur' : /^S\|b/.test(p.key) ? 'Sol partie accolée' : /^S\|x/.test(p.key) ? 'Sol sous-sol ' + p.key.slice(3) : 'Sol / dalle') : /^P\|h/.test(p.key) ? 'Faux-plafond' : 'Plancher des combles'}</button>`).join('')}</div>`; }
   else {
     const kind = ps[0].kind === 'plafond' ? 'toit' : ps[0].kind, same = ps.every((p) => (p.kind === 'plafond' ? 'toit' : p.kind) === kind), A = ps.reduce((s, p) => s + p.area, 0);
@@ -5244,8 +5266,8 @@ function vcInfo(c){ const res = S.res; let bi = -1, bd = 0.6, bs = 0;
   return { edge: bi, e, s: bs, incR, sLeft: incR ? bs : e.L - bs }; }
 const TIP0 = 'Glisser une ligne rouge pour déplacer la coupe';
 function setCutMode(m){
-  if(!T3) return; T3.cutMode = T3.cutMode === m ? null : m; if(!T3.cutMode) ghostOff(); if(T3.cutMode && T3.measMode){ T3.measMode = false; T3.meas = []; $('d3-meas').setAttribute('aria-pressed', 'false'); }
-  $('d3-hcut').setAttribute('aria-pressed', T3.cutMode === 'h' ? 'true' : 'false'); $('d3-vcut').setAttribute('aria-pressed', T3.cutMode === 'v' ? 'true' : 'false');
+  if(!T3) return; T3.cutMode = T3.cutMode === m ? null : m; if(!T3.cutMode) ghostOff(); if(!T3.cutMode) T3.rdiv = false; if(T3.cutMode && T3.measMode) measMode(false);
+  syncTools();
   T3.r.domElement.style.cursor = T3.cutMode ? 'crosshair' : '';
   T3.rlA = null;
   $('d3-tip').textContent = T3.cutMode === 'h' ? 'Coupe horizontale : cliquez sur une façade sous l\'égout (toutes les façades) · sur le toit ou un pignon : plancher des combles (au-dessus non chauffé) · glisser une ligne pour la déplacer (accroche aux niveaux, Maj : 10 cm) · Échap : terminer'
@@ -5255,7 +5277,7 @@ function setCutMode(m){
 // ---- mesurette v2 : mesures enchaînées (clic = point suivant), surface en refermant sur le 1er point, accroche angles / milieux / arêtes,
 //      Maj = contrainte d'axe (horizontal le long du bâtiment ou vertical), Entrée / double-clic = terminer, Échap = terminer puis tout effacer
 function measMode(on){ if(!T3) return; T3.measMode = on == null ? !T3.measMode : on; if(T3.measMode){ if(T3.cutMode) setCutMode(T3.cutMode); if(T3.ppMode) ppMode(false); }
-  $('d3-meas').setAttribute('aria-pressed', T3.measMode ? 'true' : 'false'); T3.r.domElement.style.cursor = T3.measMode ? 'crosshair' : '';
+  syncTools(); T3.r.domElement.style.cursor = T3.measMode ? 'crosshair' : '';
   if(!T3.measMode){ T3.mcur = null; if(T3.mGhost){ T3.sc.remove(T3.mGhost); T3.mGhost = null; } build3D(); hint3(''); }
   else hint3('Mesurer : clic = point (accroche : angles, milieux, arêtes) · clics suivants = mesure enchaînée · re-clic sur le 1er point = surface · Maj = axe · Entrée / double-clic = terminer · Échap'); renderMeasList(); }
 function measSegs(){   // arêtes d'accroche (3D absolu) : contours des pans de toit + arêtes verticales des angles
@@ -5326,13 +5348,13 @@ function renderMeasList(){ const box = $('d3-measlist'); if(!box) return; const 
   box.innerHTML = `<b>Mesures</b> <a href="#" id="ml-clear" style="float:right">tout effacer</a>` + M.map((m, i) => `<div class="fld" style="justify-content:space-between"><span>${i + 1}. ${m.closed ? `surface <b>${fmt(mArea(m.pts))} m²</b> · pér. ${fmt(mLen([...m.pts, m.pts[0]]))} m` : m.pts.length < 2 ? '…' : m.pts.length === 2 ? `<b>${fmt(mLen(m.pts))} m</b> (plan ${fmt(Math.hypot(m.pts[1][0] - m.pts[0][0], m.pts[1][1] - m.pts[0][1]))} · Δz ${fmt(Math.abs(m.pts[1][2] - m.pts[0][2]))})` : `<b>${fmt(mLen(m.pts))} m</b> (${m.pts.length - 1} segments)`}</span><button type="button" class="ghost sm" data-mdel="${i}" title="Effacer">✕</button></div>`).join('');
   $('ml-clear').onclick = (e) => { e.preventDefault(); T3.meas = []; T3.mcur = null; build3D(); renderMeasList(); };
   box.querySelectorAll('[data-mdel]').forEach((b) => b.onclick = () => { const m = T3.meas[+b.dataset.mdel]; if(m === T3.mcur) T3.mcur = null; T3.meas.splice(+b.dataset.mdel, 1); build3D(); renderMeasList(); }); }
-$('d3-meas').onclick = () => measMode();
 document.addEventListener('keydown', (e) => { if(!T3 || !T3.measMode || $('t-3d').hidden || /INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
   if(e.key === 'Enter'){ e.preventDefault(); measEnd(); hint3('Mesure terminée — clic : nouvelle mesure'); }
   else if(e.key === 'Backspace' && T3.mcur){ e.preventDefault(); T3.mcur.pts.pop(); if(!T3.mcur.pts.length){ T3.meas = T3.meas.filter((m) => m !== T3.mcur); T3.mcur = null; } build3D(); renderMeasList(); }
   else if(e.key === 'Escape'){ if(T3.mcur) measEnd(); else measMode(false); } });
-$('d3-hcut').onclick = () => setCutMode('h'); $('d3-vcut').onclick = () => setCutMode('v');
-document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && T3 && T3.cutMode && !$('t-3d').hidden) setCutMode(T3.cutMode); });
+ 
+document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && T3 && T3.cutMode && !$('t-3d').hidden){ if(T3.rlA){ T3.rlA = null; ghostOff(); hint3('1er point annulé.'); } else setCutMode(T3.cutMode); } });
+document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && T3) T3.escBusy = toolCur() !== 'sel' || !!T3.gdraw || !!T3.plafPick || $('d3-help').open; }, true);   // Échap quitte d'abord l'outil, ensuite le plein écran
 const hint3 = (t) => { $('d3-tip').textContent = t; };
 const zeroTxt = () => S.res && S.res.baseRef === 'plan' ? `±0.00 du plan (${fmt(S.res.zRefB)} m)` : `point 0 = terrain moyen (${fmt(S.res.zRefB != null ? S.res.zRefB : S.res.tRef)} m)`;
 // double-clic sur une ligne rouge : saisir la cote (horizontale) ou la distance depuis l'angle gauche (verticale)
@@ -5385,6 +5407,7 @@ function plafAt(Z){
 }
 function cutAt(hit, p, ev){
   const res = S.res, o = T3.o, E = hit.point.x + o[0], N = o[1] - hit.point.z, Z = hit.point.y + o[2];
+  if(T3.rdiv && p.kind !== 'toit'){ hint3('Diviser le toit : cliquez sur le toit (pour une façade : outil Coupe vert.).'); return; }
   if(p.kind === 'toit'){ if(T3.cutMode === 'v') rlineClick(ev, hit); else plafAt(roofSnap(ev, hit).Z); return; }
   if(T3.cutMode === 'h'){
     if(p.kind !== 'mur'){ hint3('Coupe horizontale : cliquez sur un mur ou sur le toit.'); return; }
@@ -5661,6 +5684,7 @@ function dragMove(ev){
 function ghostOff(){ if(T3 && T3.ghost){ T3.sc.remove(T3.ghost); T3.ghost.geometry.dispose(); T3.ghost = null; T3.render(); } }
 function cutGhost(ev){
   const hit = ray3(ev).intersectObjects(T3.pick || [], false)[0], p = hit && T3.dc && T3.dc.byKey.get(hit.object.userData.key);
+  if(T3.rdiv && !(p && p.kind === 'toit')){ ghostOff(); return true; }
   if(p && p.kind === 'toit' && T3.cutMode === 'v'){ const q = roofSnap(ev, hit), A = T3.rlA; ghostOff();
     const pts = []; if(A){ const L = Math.hypot(q.E - A.E, q.N - A.N); if(L > 0.05){ const X = C.rlExt({ A: [A.E, A.N], B: [q.E, q.N], local: ev.shiftKey }), LX = Math.hypot(X.B[0] - X.A[0], X.B[1] - X.A[1]), pis = S.res.pans.map((pp, i) => i).filter((i) => C.segHitsPan(S.res.pans[i], X.A, X.B));
       roofLineSegs(pis, X.A[0], X.A[1], X.B[0] - X.A[0], X.B[1] - X.A[1], [0, LX]).forEach(([a, b]) => pts.push(v3(a), v3(b))); } }
@@ -6215,12 +6239,12 @@ $('qw-addf').onclick = () => { wtNew('Fenêtre', 1.2, 1.4); wChanged(); };
 $('qw-addp').onclick = () => { wtNew('Porte', 1.0, 2.1); wChanged(); };
 $('qw-addv').onclick = () => { wtNew('Velux', 0.78, 1.18); wChanged(); };
 $('qw-photo').onclick = () => { S.photoNext = true; showTab('t-plans'); $('pl-file').click(); };
-$('qw-3d-go').onclick = () => { showTab('t-3d'); setTimeout(() => { if(T3 && !T3.winMode) setWinMode(true); }, 300); };
+$('qw-3d-go').onclick = () => { showTab('t-3d'); setTimeout(() => { if(T3 && !T3.winMode) useTool('win'); }, 300); };
 
 // ---- pose / déplacement / duplication dans la 3D
 function setWinMode(on){
   if(!T3) return; T3.winMode = on; if(on && T3.cutMode) setCutMode(T3.cutMode);
-  $('d3-wmode').setAttribute('aria-pressed', on ? 'true' : 'false'); T3.r.domElement.style.cursor = on ? 'copy' : '';
+  syncTools(); T3.r.domElement.style.cursor = on ? 'copy' : '';
   if(on && !WT().some((t) => t.kind === 'Fenêtre')) { wtNew('Fenêtre', 1.2, 1.4); wSync(); }
   if(!on){ T3.wsel = null; } renderWinPanel(); build3D();
 }
@@ -6363,7 +6387,7 @@ function wDragEnd(){ const d = T3 && T3.wdrag; if(!d) return false; T3.wdrag = n
   else if(d.moved && d.r){ if(d.dup){ const c = Object.assign({}, d.f, { uid: uid(), pos: d.r.pos }); delete c.fs; delete c.fsInfo; S.extra.fenetres.push(c); T3.wsel = c.uid; }
     else { d.f.pos = Object.assign({}, d.f.pos, d.r.pos); delete d.f.pos.zA; delete d.f.pos.zB; delete d.f.fs; delete d.f.fsInfo; } }
   hint3(''); renderWinPanel(); wChanged(); return true; }
-$('d3-wmode').onclick = () => setWinMode(!(T3 && T3.winMode));
+
 // vue 3D en plein écran (plein fenêtre)
 function set3DMax(on){ const sec = $('t-3d'); sec.classList.toggle('maxi', on); document.body.classList.toggle('noscroll', on); $('d3-max').textContent = on ? '✕ Réduire' : '⛶ Plein écran'; setTimeout(() => { resize3D(); if(T3) T3.render(); }, 30); }
 $('d3-max').onclick = () => set3DMax(!$('t-3d').classList.contains('maxi'));
@@ -6492,7 +6516,7 @@ async function exportFacadesPDF(){
   status(`PDF des façades : ${F.length} façade(s) + vue 3D.`);
 }
 $('d3-pdf').onclick = () => exportFacadesPDF().catch((ex) => status('PDF : ' + ex.message, true));
-document.addEventListener('keydown', (e) => { if(e.key !== 'Escape' || !$('t-3d').classList.contains('maxi')) return; if(T3 && (T3.cutMode || T3.winMode || T3.cutSel || T3.wsel || T3.drag)) return; set3DMax(false); });
+document.addEventListener('keydown', (e) => { if(e.key !== 'Escape' || !$('t-3d').classList.contains('maxi')) return; if(T3 && (T3.escBusy || T3.cutMode || T3.winMode || T3.cutSel || T3.wsel || T3.drag)) return; set3DMax(false); });
 
 // ============================================================ noms des parties : liste déroulante
 /* Liste des noms du bâtiment (S.extra.palette) + noms déjà utilisés. Choisir un nom regroupe les parties :
@@ -6626,7 +6650,7 @@ function renderWiz(){
         ${per ? '<span class="note">à l\'égout de chaque toit</span>' : `<button type="button" class="ghost sm" id="wz-pz0" title="Plancher à l'égout de chaque toit (deux toits à des égouts différents : chacun le sien)">à l'égout</button>`}</label>
       <p class="hint">Au-dessus : hors enveloppe (toit en transparence). On peut aussi glisser le plancher dans la 3D (Maj : 10 cm).</p>
       <div class="row"><button type="button" class="ghost sm${T3 && T3.plafPick ? ' on' : ''}" id="wz-warm">${T3 && T3.plafPick ? '✓ Terminer' : '✎ Parties chauffées jusqu\'au toit'}</button>
-        <button type="button" class="ghost sm${T3 && T3.cutMode === 'v' ? ' on' : ''}" id="wz-div" title="2 clics sur le toit ; Maj sur le 2e : seulement les pans entre les 2 points">✂ Diviser le toit</button></div>
+        <button type="button" class="ghost sm${toolCur() === 'roof' ? ' on' : ''}" id="wz-div" title="2 clics sur le toit ; Maj sur le 2e : seulement les pans entre les 2 points">✂ Diviser le toit</button></div>
       <p class="hint">${T3 && T3.plafPick ? 'Cliquez les parties de toit à chauffer jusqu\'au toit (re-clic : de nouveau froides). Le mur pignon contre non chauffé se crée sur la division.' : nOff ? `${nOff} partie${nOff > 1 ? 's' : ''} chauffée${nOff > 1 ? 's' : ''} jusqu'au toit. <a href="#" id="wz-warm0">Tout remettre froid</a>` : 'Pour une partie chauffée jusqu\'au toit : divisez le toit, puis choisissez la partie.'}</p>`
       : ex.combles === 'chauffés' ? '<p class="hint">Les pans de toit et les pignons sont dans l\'enveloppe.</p>' : '<p class="hint">Choisissez : avec des combles non chauffés, l\'enveloppe passe par le plancher des combles.</p>'}`}
   </details>
@@ -6649,7 +6673,7 @@ function renderWiz(){
       : `<div class="fld" data-vol="${x.id}"><span class="mono">E${x.id}</span> extension ${fmt(x.A || 0)} m² · <label style="display:inline-flex;gap:3px;align-items:center;font-weight:400"><input type="checkbox" data-k="ch"${x.chauffe ? ' checked' : ''}> chauffée</label> haut <input type="number" step="0.01" data-k="zt" value="${(x.zt - zr).toFixed(2)}"> m <button type="button" class="ghost sm" data-k="del" title="Supprimer">✕</button></div>`).join('')}
   </details>`;
   ['cb', 'ss', 'vol'].forEach((k) => { const d = $('wz-' + k); if(d) d.ontoggle = () => { S.wizOpen[k] = d.open; }; });
-  if($('wz-pp')) $('wz-pp').onclick = () => ppMode();
+  if($('wz-pp')) $('wz-pp').onclick = () => useTool('pp');
   box.querySelectorAll('[data-vol]').forEach((row) => { const x = (S.extra.extru || []).find((q) => q.id === +row.dataset.vol); if(!x) return;
     row.querySelectorAll('[data-k]').forEach((el) => { const k = el.dataset.k;
       if(k === 'del') el.onclick = () => { S.extra.extru = S.extra.extru.filter((q) => q !== x); exApply(x.kind === 'ext' && x.chauffe, `Volume ${x.id} supprimé.`); };
@@ -6660,9 +6684,9 @@ function renderWiz(){
   const num = (v) => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? Math.round(x * 100) / 100 : null; };
   if($('wz-pz')) $('wz-pz').onchange = (e) => { const v = num(e.target.value); if(v == null){ delete S.extra.plafZ; S.extra.plafPer = true; } else { S.extra.plafZ = v; S.extra.plafPer = false; } S.extra.combles = 'partiels'; apply(); };
   if($('wz-pz0')) $('wz-pz0').onclick = () => { delete S.extra.plafZ; S.extra.plafPer = true; apply(); };
-  if($('wz-warm')) $('wz-warm').onclick = () => { T3.plafPick = !T3.plafPick; if(T3.plafPick && T3.cutMode) setCutMode(T3.cutMode); T3.r.domElement.style.cursor = T3.plafPick ? 'pointer' : ''; hint3(T3.plafPick ? 'Cliquez les parties de toit à chauffer jusqu\'au toit · re-clic : de nouveau froide · Échap : terminer' : ''); renderWiz(); };
+  if($('wz-warm')) $('wz-warm').onclick = () => { { const on = !T3.plafPick; useTool('sel'); T3.plafPick = on; } T3.r.domElement.style.cursor = T3.plafPick ? 'pointer' : ''; hint3(T3.plafPick ? 'Cliquez les parties de toit à chauffer jusqu\'au toit · re-clic : de nouveau froide · Échap : terminer' : ''); renderWiz(); };
   if($('wz-warm0')) $('wz-warm0').onclick = (e) => { e.preventDefault(); S.extra.plafOff = []; S.extra.plafOffK = []; apply(); };
-  if($('wz-div')) $('wz-div').onclick = () => { if(T3.plafPick) T3.plafPick = false; setCutMode('v'); hint3('Diviser le toit : cliquez 2 points sur le toit (accroche aux angles et arêtes) · Maj sur le 2e : seulement les pans entre les 2 points · Échap : terminer'); renderWiz(); };
+  if($('wz-div')) $('wz-div').onclick = () => useTool('roof');
   box.querySelectorAll('[data-ss]').forEach((b) => b.onclick = () => { const v = b.dataset.ss; S.extra.soussol = v; if(v !== 'chauffé') delete S.extra.zRadier; if(v !== 'non chauffé') delete S.extra.zBase; else if(typeof S.extra.zBase !== 'number') S.extra.zBase = 0;
     renderComp(); if(S.bOrig) analyseBuilding(S.bOrig, S.whyOrig, S.manualOrig).then(() => undoLater()); });
   if($('wz-zb')) $('wz-zb').onchange = (e) => { const v = num(e.target.value); if(v == null) delete S.extra.zBase; else S.extra.zBase = v; if(S.bOrig) analyseBuilding(S.bOrig, S.whyOrig, S.manualOrig).then(() => undoLater()); };
@@ -6681,7 +6705,7 @@ function renderWiz(){
 }
 // ---- tracé d'une emprise au sol dans la 3D (accroche aux angles et aux façades ; Maj : angle droit par rapport au bâtiment)
 function gdZ(){ return S.res.zFloor != null ? S.res.zFloor : S.res.tRef; }
-function gdStart(onDone){ if(!T3) return; if(T3.cutMode) setCutMode(T3.cutMode); T3.plafPick = false; T3.gdraw = { pts: [], onDone }; T3.r.domElement.style.cursor = 'crosshair';
+function gdStart(onDone){ if(!T3) return; useTool('sel'); T3.gdraw = { pts: [], onDone }; T3.r.domElement.style.cursor = 'crosshair';
   hint3('Tracez l\'emprise au sol : clic = un angle (accroche aux angles et aux façades) · Maj : angle droit · clic sur le 1er point ou Entrée : fermer · Retour arrière : dernier point · Échap : annuler'); renderWiz(); }
 function gdCancel(){ if(!T3) return; T3.gdraw = null; T3.r.domElement.style.cursor = ''; if(T3.gdLine){ T3.sc.remove(T3.gdLine); T3.gdLine = null; } T3.render(); hint3(''); renderWiz(); }
 function gdPoint(ev){
@@ -6721,7 +6745,7 @@ document.addEventListener('keydown', (e) => { if(!T3 || $('t-3d').hidden || /INP
 // ============================================================ pousser / tirer une façade (extension / creux)
 function ppMode(on){ if(!T3) return; T3.ppMode = on == null ? !T3.ppMode : on;
   if(T3.ppMode){ if(T3.cutMode) setCutMode(T3.cutMode); if(T3.measMode) measMode(false); if(T3.gdraw) gdCancel(); T3.plafPick = false; }
-  $('d3-pp').setAttribute('aria-pressed', T3.ppMode ? 'true' : 'false'); T3.r.domElement.style.cursor = T3.ppMode ? 'grab' : '';
+  syncTools(); T3.r.domElement.style.cursor = T3.ppMode ? 'grab' : '';
   hint3(T3.ppMode ? 'Pousser / tirer : cliquez-glissez une façade. Vers l\'extérieur = extension, vers l\'intérieur = creux (loggia, garage, passage). La surface tirée = le morceau cliqué : délimitez-le d\'abord avec les coupes. Échap : terminer' : ''); renderWiz(); }
 function ppPiece(ev){ const r = T3.r.domElement.getBoundingClientRect(), v = new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, T3.cam);
   const h = rc.intersectObjects(T3.pick || [], false).find((x) => { const p = T3.dc && T3.dc.byKey.get(x.object.userData.key); return p && p.type !== C.OUT; }); if(!h) return null;
@@ -6761,8 +6785,33 @@ function ppEnd(){ const d = T3 && T3.pp; if(!d) return false; T3.pp = null; T3.c
   else { it = { id, uuid: S.bOrig.props.UUID, kind: 'int', A: pt(d.s0, 0), B: pt(d.s1, 0), d: +(-d.d).toFixed(2), z0: +d.z0.toFixed(3), z1: +d.z1.toFixed(3), w: +L.toFixed(2) };
     msg = `Creux ${id} : ${fmt(L)} × ${fmt(-d.d)} m (loggia / garage / passage) — façade reculée, murs de côté et plancher sur l'extérieur créés.`; }
   (S.extra.extru = S.extra.extru || []).push(it); exApply(it.kind === 'ext', msg); return true; }
-$('d3-pp').onclick = () => ppMode();
 document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && T3 && T3.ppMode && !$('t-3d').hidden){ if(T3.pp){ T3.pp = null; T3.ctl.enabled = true; ppPreview(); } else ppMode(false); } });
+// ============================================================ barre d'outils 3D : un seul outil actif à la fois, aide des raccourcis, colonne repliable
+const TOOL_IDS = { sel: 'd3-tsel', meas: 'd3-meas', h: 'd3-hcut', v: 'd3-vcut', roof: 'd3-rdiv', pp: 'd3-pp', win: 'd3-wmode' };
+const toolCur = () => !T3 ? 'sel' : T3.measMode ? 'meas' : T3.cutMode === 'h' ? 'h' : T3.cutMode === 'v' ? (T3.rdiv ? 'roof' : 'v') : T3.ppMode ? 'pp' : T3.winMode ? 'win' : 'sel';
+function syncTools(){ const c = toolCur(); Object.entries(TOOL_IDS).forEach(([k, id]) => $(id).setAttribute('aria-pressed', k === c ? 'true' : 'false')); $('d3-vpair-l').hidden = c !== 'v'; }
+function useTool(k){ if(!T3 || !S.res) return; const c = toolCur(); if(T3.gdraw) gdCancel(); T3.plafPick = false;
+  if(c === 'meas') measMode(false); else if(c === 'h' || c === 'v' || c === 'roof') setCutMode(T3.cutMode); else if(c === 'pp') ppMode(false); else if(c === 'win') setWinMode(false);
+  T3.rdiv = false; T3.r.domElement.style.cursor = ''; hint3('');
+  if(k !== c && k !== 'sel'){
+    if(T3.view === 'ori') document.querySelector('[data-view=cecb]').click();
+    if(k === 'meas') measMode(true); else if(k === 'h' || k === 'v') setCutMode(k); else if(k === 'pp') ppMode(true); else if(k === 'win') setWinMode(true);
+    else if(k === 'roof'){ setCutMode('v'); T3.rdiv = true; hint3('Diviser le toit : cliquez 2 points sur le toit (accroche aux angles et arêtes) · Maj sur le 2e : seulement les pans entre les 2 points · Échap : terminer'); } }
+  syncTools(); renderWiz(); }
+Object.entries(TOOL_IDS).forEach(([k, id]) => { $(id).onclick = () => useTool(k); });
+const helpDlg = (on) => { const d = $('d3-help'); if(on && !d.open) d.showModal(); else if(!on && d.open) d.close(); };
+$('d3-helpb').onclick = () => helpDlg(true); $('d3-helpx').onclick = () => helpDlg(false);
+$('d3-help').addEventListener('click', (e) => { if(e.target === $('d3-help')) helpDlg(false); });
+document.addEventListener('click', (e) => { const m = $('d3-exp'); if(m.open && (!m.contains(e.target) || e.target.closest('button'))) m.open = false; });
+document.addEventListener('keydown', (e) => { if($('t-3d').hidden || e.ctrlKey || e.metaKey || e.altKey || $('d3-help').open || /INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
+  if(e.key === '?'){ e.preventDefault(); helpDlg(true); return; }
+  if(!T3 || !S.res || T3.gdraw || T3.pp) return;
+  const k = { s: 'sel', m: 'meas', h: 'h', v: 'v', d: 'roof', p: 'pp', f: 'win' }[e.key.toLowerCase()]; if(k && !e.shiftKey){ e.preventDefault(); if(k !== toolCur()) useTool(k); } });
+// colonne de gauche repliable : repliée à la 1re ouverture de la 3D ; ensuite le choix de l'utilisateur est gardé
+function sideFold(on, user){ document.querySelector('.grid').classList.toggle('folded', on); $('foldbar').hidden = !on; if(user) S.foldUser = true;
+  if(on) $('fb-adr').textContent = ($('q').value || '').trim(); setTimeout(() => { resize3D(); if(!$('t-plans').hidden) resizeViewer(); }, 30); }
+$('fb-open').onclick = () => sideFold(false, true); $('side-fold').onclick = () => sideFold(true, true); $('fb-save').onclick = () => $('d-save').click();
+new MutationObserver(() => { const s = $('status'), f = $('fb-st'); f.textContent = s.textContent; f.title = s.textContent; f.classList.toggle('err', s.classList.contains('err')); }).observe($('status'), { childList: true, characterData: true, subtree: true, attributes: true });
 const ANALYSIS_KEYS = ['extru', 'split', 'extend', 'keepNubs', 'corrL', 'z00', 'zBase', 'zRadier', 'groundLine', 'groundZ'];
 function undoCommit(){
   if(UNDO.busy) return; let st; try{ st = undoState(); }catch(ex){ return; }
