@@ -417,7 +417,7 @@ body.noscroll{overflow:hidden}
           <button type="button" class="tool" id="d3-hcut" aria-pressed="false" title="Coupe horizontale sur toutes les façades ; sur le toit : plancher des combles (H)">⬌ Coupe horiz.</button>
           <button type="button" class="tool" id="d3-vcut" aria-pressed="false" title="Coupe verticale d'une façade (V)">⬍ Coupe vert.</button>
           <button type="button" class="tool" id="d3-rdiv" aria-pressed="false" title="Diviser le toit en 2 clics (D)">⌂ Diviser le toit</button>
-          <button type="button" class="tool" id="d3-pp" aria-pressed="false" title="Glisser une façade : vers l'extérieur = extension, vers l'intérieur = creux (P)">⇕ Pousser / tirer</button></span>
+          <button type="button" class="tool" id="d3-pp" aria-pressed="false" title="Glisser une façade : vers l'extérieur = extension, vers l'intérieur = creux (P)">⇕ Pousser / tirer</button><button type="button" class="tool" id="d3-pr" aria-pressed="false">▣ Dessiner + tirer</button></span>
         <span class="tgrp" role="group" aria-label="Ouvertures"><button type="button" class="tool" id="d3-wmode" aria-pressed="false" title="Poser, déplacer et dupliquer des fenêtres (F)">▭ Fenêtres</button></span>
         <label class="note" id="d3-vpair-l" hidden title="Poser aussi la coupe sur la façade d'en face, au même alignement, et couper la toiture et les planchers entre les deux"><input type="checkbox" id="d3-vpair" checked> en face + toiture</label>
         <span class="tright">
@@ -432,7 +432,7 @@ body.noscroll{overflow:hidden}
         <div class="hcols">
           <div><h3>Vue</h3><dl><dt>Glisser</dt><dd>tourner</dd><dt>Clic droit + glisser</dt><dd>déplacer</dd><dt>Molette</dt><dd>zoomer</dd></dl>
             <h3>Sélection</h3><dl><dt>Clic</dt><dd>un morceau (paroi ou fenêtre)</dd><dt>Ctrl + clic</dt><dd>ajouter / retirer</dd><dt>Maj + clic</dt><dd>tout l'élément CECB</dd><dt>Alt + clic</dt><dd>sélectionner un élément hors enveloppe (transparent)</dd><dt>Suppr</dt><dd>mettre la paroi hors enveloppe, ou enlever la ligne ou la fenêtre choisie</dd><dt>Maj + Suppr</dt><dd>enlever toute la ligne de coupe, pas seulement le fragment</dd></dl></div>
-          <div><h3>Outils</h3><dl><dt>S</dt><dd>sélectionner</dd><dt>M</dt><dd>mesurer</dd><dt>H</dt><dd>coupe horizontale</dd><dt>V</dt><dd>coupe verticale</dd><dt>D</dt><dd>diviser le toit</dd><dt>P</dt><dd>pousser / tirer</dd><dt>F</dt><dd>fenêtres</dd><dt>Échap</dt><dd>annuler l'action, puis quitter l'outil</dd></dl>
+          <div><h3>Outils</h3><dl><dt>S</dt><dd>sélectionner</dd><dt>M</dt><dd>mesurer</dd><dt>H</dt><dd>coupe horizontale</dd><dt>V</dt><dd>coupe verticale</dd><dt>D</dt><dd>diviser le toit</dd><dt>P</dt><dd>pousser / tirer</dd><dt>R</dt><dd>dessiner un rectangle et le tirer</dd><dt>F</dt><dd>fenêtres</dd><dt>Échap</dt><dd>annuler l'action, puis quitter l'outil</dd></dl>
             <h3>Pendant un outil</h3><dl><dt>Maj</dt><dd>mesure : bloquer un axe · tracé au sol : angle droit · glisser : pas de 10 cm · 2e point du toit : couper seulement entre les 2 points</dd><dt>Entrée</dt><dd>terminer la mesure, fermer le tracé, valider la distance tapée</dd><dt>0-9</dt><dd>pousser / tirer : taper la distance en m (− : vers l'intérieur)</dd><dt>Retour arrière</dt><dd>enlever le dernier point</dd><dt>T</dt><dd>relier la coupe verticale choisie à la toiture</dd><dt>Ctrl + glisser</dt><dd>dupliquer une fenêtre</dd></dl>
             <h3>Général</h3><dl><dt>Ctrl + Z / Y</dt><dd>annuler / rétablir</dd><dt>?</dt><dd>cette aide</dd></dl></div>
         </div></dialog>
@@ -1295,6 +1295,9 @@ body.noscroll{overflow:hidden}
             const q = t.map(prj), s0 = Math.min(...q.map((v) => v[0])), s1 = Math.max(...q.map((v) => v[0])); if (s1 <= 0.01 || s0 >= L - 0.01) return [t];
             onLine.push([[...q, q[0]]]); let d; try { d = PC.difference([[...q, q[0]]], rect); } catch (e) { return [t]; }
             const dd = t.reduce((s, p) => s + off(p), 0) / t.length, n0 = newell(t);
+            // coupé aussi à l'aplomb des deux angles de l'extension : à gauche, au-dessus et à droite deviennent des murs distincts (sinon un morceau à cheval se perd)
+            const strips = [[-1e5, 0], [0, L], [L, 1e5]].flatMap(([x0, x1]) => { try { return PC.intersection(d, [[[x0, -1e5], [x1, -1e5], [x1, 1e5], [x0, 1e5], [x0, -1e5]]]); } catch (e) { return []; } });
+            if (Math.abs(mpArea(strips) - mpArea(d)) < 0.05) d = strips;
             return noHoles(d).map((r) => { const f = r.map(([s, z]) => [a[0] + u[0] * s + n[0] * dd, a[1] + u[1] * s + n[1] * dd, z]), n1 = newell(f); return n0[0] * n1[0] + n0[1] * n1[1] < 0 ? f.reverse() : f; }); });
           // extension plus haute que le mur existant : partie haute du mur commun
           let up = rect; if (onLine.length) { try { up = PC.difference(rect, ...onLine); } catch (e) { up = []; } }
@@ -1520,6 +1523,8 @@ body.noscroll{overflow:hidden}
         }
         e.top.push([s, zm]);
       }
+      // bord de façade : l'arrondi peut manquer le 1er ou le dernier point → hauteur du point voisin
+      { const n = e.top.length - 1; if (n > 0) { if (!isFinite(e.top[0][1])) e.top[0][1] = e.top[1][1]; if (!isFinite(e.top[n][1])) e.top[n][1] = e.top[n - 1][1]; } }
     });
 
     // toiture (solide, sans débords)
@@ -3130,14 +3135,14 @@ function summary(){
 }
 // ============================================================ onglets
 const TABS = ['t-res', 't-3d', 't-plans', 't-cecb'];
-document.querySelectorAll('.tabs button').forEach((bt) => bt.addEventListener('click', () => showTab(bt.dataset.tab)));
+document.querySelectorAll('.tabs [data-tab]').forEach((bt) => bt.addEventListener('click', () => showTab(bt.dataset.tab)));
 // ouvre l'endroit où un point se règle, et le fait clignoter
 function goFix(k){ const [tab, id] = k.split('#'); if(id && /^wz-/.test(id)){ S.wizOpen = S.wizOpen || { cb: true, ss: true, vol: true }; S.wizOpen[id.slice(3)] = true; }
   showTab(tab); setTimeout(() => { const e = id && $(id); if(!e) return; if(e.tagName === 'DETAILS') e.open = true; e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 2600); }, tab === 't-3d' ? 250 : 60); }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if(b){ e.preventDefault(); goFix(b.dataset.fix); } });
 const FIXES = [[/^Statut des combles|^Combles /, 't-3d#wz-cb'], [/^Sous-sol/, 't-3d#wz-ss'], [/^Pas de sous-sol/, 't-3d#wz-ss'], [/SRE/, 't-cecb#c-sre'], [/^Fenêtres et portes absentes|ouverture\(s\)/, 't-plans#qw'], [/^Terrain/, 't-res#c-adv'], [/voisin ACCOLÉ|mitoyenneté|^Volume 3D séparé|incohérent/, 't-3d'], [/^Murs comptés/, 't-3d#wz-ss']];
 function showTab(id){
-  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === id ? 'true' : 'false'));
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === id ? 'true' : 'false'));
   TABS.forEach((t) => { $(t).hidden = t !== id; });
   if(id === 't-3d'){ if(S.res && !S.foldUser && !S.foldAuto){ S.foldAuto = true; sideFold(true); } show3D(); S.v3dSeen = true; renderGuide(); }
   if(id === 't-cecb') renderCecbTab();
@@ -6698,8 +6703,8 @@ function renderWiz(){
     <p class="hint">Cotes en m par rapport au ±0.00 (${esc(zeroTxt())}).</p>
   </details>
   <details id="wz-vol"${open('vol')}><summary>📦 Volumes ajoutés / creusés <span class="st">${vols.length ? vols.length : 'aucun'}</span></summary>
-    <div class="row"><button type="button" class="ghost sm${T3 && T3.ppMode ? ' on' : ''}" id="wz-pp">${T3 && T3.ppMode ? '✓ Terminer' : '⇕ Pousser / tirer une façade'}</button></div>
-    <p class="hint dup">Glissez un morceau de façade : dehors = extension, dedans = creux (loggia, garage). Au-dessus d'une coupe horizontale : volume en étage. La distance peut se taper.</p>
+    <div class="row"><button type="button" class="ghost sm${T3 && T3.ppMode && !T3.ppRect ? ' on' : ''}" id="wz-pp">${T3 && T3.ppMode && !T3.ppRect ? '✓ Terminer' : '⇕ Pousser / tirer une façade'}</button><button type="button" class="ghost sm${T3 && T3.ppRect ? ' on' : ''}" id="wz-pr">▣ Dessiner + tirer</button></div>
+    <p class="hint dup">Glissez un morceau de façade : dehors = extension, dedans = creux (loggia, garage). Pour une partie seulement : « Dessiner + tirer ». La distance peut se taper.</p>
     <div class="sub"><b>Extension de forme libre</b>
       <div class="fld"><label style="display:inline-flex;gap:4px;align-items:center;font-weight:400"><input type="checkbox" id="wz-xch"${S.wizXch === false ? '' : ' checked'}> chauffée</label> haut <input type="number" step="0.01" id="wz-xz" value="${(S.wizXz != null ? S.wizXz : 3).toFixed(2)}"> m · pente <input type="number" step="1" min="0" max="60" id="wz-xp" style="width:46px" value="${S.wizXp || 0}"> °</div>
       <div class="row"><button type="button" class="ghost sm" id="wz-xdraw">✎ Tracer au sol dans la 3D</button></div>
@@ -6712,6 +6717,7 @@ function renderWiz(){
   </details>`;
   ['cb', 'ss', 'vol'].forEach((k) => { const d = $('wz-' + k); if(d) d.ontoggle = () => { S.wizOpen[k] = d.open; }; });
   if($('wz-pp')) $('wz-pp').onclick = () => useTool('pp');
+  if($('wz-pr')) $('wz-pr').onclick = () => useTool('pr');
   box.querySelectorAll('[data-vol]').forEach((row) => { const x = (S.extra.extru || []).find((q) => q.id === +row.dataset.vol); if(!x) return; const fr = x.kind === 'ext' ? x.fr : x;
     const chg = async (fn, geom, msg) => { const a = volOff(x); fn(); const del = !S.extra.extru.includes(x); if(fr) volWins(fr, a, del ? 0 : volOff(x)); await exApply(geom, msg); };
     row.querySelectorAll('[data-k]').forEach((el) => { const k = el.dataset.k;
@@ -6790,20 +6796,20 @@ document.addEventListener('keydown', (e) => { if(!T3 || $('t-3d').hidden || /INP
   if(T3.gdraw){ if(e.key === 'Enter'){ e.preventDefault(); gdFinish(); } else if(e.key === 'Backspace'){ e.preventDefault(); T3.gdraw.pts.pop(); gdDraw(null); } else if(e.key === 'Escape'){ e.preventDefault(); gdCancel(); } return; }
   if(T3.plafPick && e.key === 'Escape'){ T3.plafPick = false; T3.r.domElement.style.cursor = ''; hint3(''); renderWiz(); } }, true);
 // ============================================================ pousser / tirer une façade (extension / creux)
-function ppMode(on){ if(!T3) return; T3.ppMode = on == null ? !T3.ppMode : on;
+function ppMode(on, rect){ if(!T3) return; T3.ppMode = on == null ? !T3.ppMode : on; T3.ppRect = !!(T3.ppMode && rect); if(T3.pp || T3.prA){ T3.pp = null; prClear(); ppCtl(false); ppPreview(); }
   if(T3.ppMode){ if(T3.cutMode) setCutMode(T3.cutMode); if(T3.measMode) measMode(false); if(T3.gdraw) gdCancel(); T3.plafPick = false; }
-  syncTools(); T3.r.domElement.style.cursor = T3.ppMode ? 'grab' : '';
-  hint3(T3.ppMode ? 'Pousser / tirer : cliquez-glissez une façade. Vers l\'extérieur = extension, vers l\'intérieur = creux (loggia, garage, passage). La surface tirée = le morceau cliqué : délimitez-le d\'abord avec les coupes. Échap : terminer' : ''); renderWiz(); }
+  syncTools(); T3.r.domElement.style.cursor = T3.ppRect ? 'crosshair' : T3.ppMode ? 'grab' : '';
+  hint3(T3.ppRect ? PR_HINT : T3.ppMode ? 'Pousser / tirer : cliquez-glissez une façade. Vers l\'extérieur = extension, vers l\'intérieur = creux (loggia, garage, passage). Pour une partie de façade seulement : outil « Dessiner + tirer ». Échap : terminer' : ''); renderWiz(); }
 function ppPiece(ev){ const r = T3.r.domElement.getBoundingClientRect(), v = new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, T3.cam);
   const h = rc.intersectObjects(T3.pick || [], false).find((x) => { const p = T3.dc && T3.dc.byKey.get(x.object.userData.key); return p && p.type !== C.OUT; }); if(!h) return null;
   const p = T3.dc.byKey.get(h.object.userData.key); if(!p || p.kind !== 'mur' || !(p.edge >= 0) || !p.poly || p.band === 'pignon') return { bad: true };
   let s0 = Infinity, s1 = -Infinity, z0 = Infinity, z1 = -Infinity; p.poly.forEach((pg) => pg[0].forEach(([s, z]) => { s0 = Math.min(s0, s); s1 = Math.max(s1, s); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }));
   return { p, e: S.res.edges[p.edge], s0: Math.max(0, s0), s1: Math.min(S.res.edges[p.edge].L, s1), z0, z1, hit: h.point.clone(), rc, ground: ppGround(S.res.edges[p.edge], s0, s1, z0) }; }
 function ppGround(e, s0, s1, z0){ if(S.res.zCut != null && Math.abs(z0 - S.res.zCut) < 0.05) return true; let t = -Infinity; for(let i = 0; i <= 4; i++){ const v = interp(e.terrain || [], Math.max(0, s0) + (Math.min(e.L, s1) - Math.max(0, s0)) * i / 4); if(isFinite(v)) t = Math.max(t, v); } return !isFinite(t) || z0 < t + 0.4; }
-function ppStart(ev){ if(!T3 || !T3.ppMode || ev.button !== 0) return false; if(T3.pp && T3.pp.sticky){ T3.pp.sticky = false; T3.pp.done = true; return true; } const q = ppPiece(ev); if(!q) return false;
+function ppStart(ev){ if(!T3 || !T3.ppMode || ev.button !== 0) return false; if(T3.ppRect && !T3.pp) return prStart(ev); if(T3.pp && T3.pp.sticky){ if(T3.pp.rect && Math.abs(T3.pp.d) < 0.1) return true; T3.pp.sticky = false; T3.pp.done = true; return true; } const q = ppPiece(ev); if(!q) return false;
   if(q.bad){ hint3('Pousser / tirer : cliquez un morceau de façade (pas un pignon ni un toit).'); return true; }
   T3.pp = Object.assign(q, { d: 0, nW: new THREE.Vector3(q.e.n[0], 0, -q.e.n[1]).normalize() }); T3.ctl.enabled = false; T3.r.domElement.style.cursor = 'grabbing'; return true; }
-function ppMove(ev){ const d = T3 && T3.pp; if(!d) return false; if(d.typed) return true;
+function ppMove(ev){ if(T3 && T3.prA && !T3.pp) return prMove(ev); const d = T3 && T3.pp; if(!d) return false; if(d.typed || ev.buttons & 6) return true;
   const r = T3.r.domElement.getBoundingClientRect(), v = new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, T3.cam);
   // point de la droite (hit + t·n) le plus proche du rayon de la souris
   const p1 = d.hit, d1 = d.nW, p2 = rc.ray.origin, d2 = rc.ray.direction, w0 = p1.clone().sub(p2), a = d1.dot(d1), b = d1.dot(d2), c = d2.dot(d2), dd = d1.dot(w0), e2 = d2.dot(w0), den = a * c - b * b;
@@ -6815,19 +6821,19 @@ function ppMove(ev){ const d = T3 && T3.pp; if(!d) return false; if(d.typed) ret
   ppPreview(); ppHint(); return true; }
 const ppUp = (d) => d.d > 0 && !d.ground;
 function ppHint(){ const d = T3.pp, L = d.s1 - d.s0, end = d.typed ? ' — Entrée : créer' : ' — relâchez ou cliquez pour créer · ou tapez la distance';
-  hint3(Math.abs(d.d) < 0.1 ? 'Vers l\'extérieur : extension · vers l\'intérieur : creux · ou tapez la distance (− : vers l\'intérieur) puis Entrée'
+  hint3(Math.abs(d.d) < 0.1 ? (d.rect ? `Rectangle ${fmt(L)} × ${fmt(d.z1 - d.z0)} m. ` : '') + 'Vers l\'extérieur : extension · vers l\'intérieur : creux · ou tapez la distance (− : vers l\'intérieur) puis Entrée · clic droit : tourner la vue'
     : d.d > 0 ? `${ppUp(d) ? 'Volume en étage (porte-à-faux)' : 'Extension'} : ${fmt(L)} × ${fmt(d.d)} m, ${ppUp(d) ? `de ${fmt(d.z0 - plafZr(), 2)} à` : 'jusqu\'à'} ${fmt(d.z1 - plafZr(), 2)} m${d.snapped ? ' (aligné)' : ''}${end}`
     : `Creux : ${fmt(L)} × ${fmt(-d.d)} m, de ${fmt(d.z0 - plafZr(), 2)} à ${fmt(d.z1 - plafZr(), 2)} m${d.snapped ? ' (aligné)' : ''}${end}`); }
-function ppPreview(){ const d = T3.pp; if(T3.ppGhost){ T3.sc.remove(T3.ppGhost); T3.ppGhost = null; } if(!d || Math.abs(d.d) < 0.1){ T3.render(); return; }
+function ppPreview(){ const d = T3.pp; if(T3.ppGhost){ T3.sc.remove(T3.ppGhost); T3.ppGhost = null; } if(!d || Math.abs(d.d) < 0.1){ if(d && d.rect) prDraw(d.e, d.s0, d.s1, d.z0, d.z1); T3.render(); return; }
   const e = d.e, o = T3.o, base = S.res.zFloor != null ? S.res.zFloor : d.z0, zA = d.d > 0 && d.ground ? Math.min(base, d.z0) : d.z0, zB = d.z1;
   const P = (s, k, z) => new THREE.Vector3(e.p1[0] + e.u[0] * s + e.n[0] * k - o[0], z - o[2], -(e.p1[1] + e.u[1] * s + e.n[1] * k - o[1]));
   const k0 = 0, k1 = d.d, c = [P(d.s0, k0, zA), P(d.s1, k0, zA), P(d.s1, k1, zA), P(d.s0, k1, zA), P(d.s0, k0, zB), P(d.s1, k0, zB), P(d.s1, k1, zB), P(d.s0, k1, zB)];
   const g = new THREE.BufferGeometry().setFromPoints([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0].map((i) => c[i]));
   const grp = new THREE.Group(); grp.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: d.d > 0 ? 0xe8590c : 0x1c7ed6, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })));
-  grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ visible: false })));
+  grp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7].map((i) => c[i])), new THREE.LineBasicMaterial({ color: d.d > 0 ? 0xa33c00 : 0x0b4f94 })));
   T3.ppGhost = grp; T3.sc.add(grp); T3.render(); }
-function ppEnd(){ const d = T3 && T3.pp; if(!d) return false; if(d.sticky) return true; if(!d.done && Math.abs(d.d) < 0.1){ d.sticky = true; ppHint(); return true; }   // simple clic : la façade suit la souris jusqu'au clic suivant
-  T3.pp = null; T3.ctl.enabled = true; T3.r.domElement.style.cursor = T3.ppMode ? 'grab' : ''; if(T3.ppGhost){ T3.sc.remove(T3.ppGhost); T3.ppGhost = null; T3.render(); }
+function ppEnd(){ if(T3 && T3.prA && !T3.pp) return prEnd(); const d = T3 && T3.pp; if(!d) return false; if(d.sticky) return true; if(!d.done && Math.abs(d.d) < 0.1){ d.sticky = true; ppCtl(true); ppHint(); return true; }   // simple clic : la façade suit la souris jusqu'au clic suivant
+  T3.pp = null; T3.ctl.enabled = true; ppCtl(false); T3.r.domElement.style.cursor = T3.ppRect ? 'crosshair' : T3.ppMode ? 'grab' : ''; if(T3.ppGhost){ T3.sc.remove(T3.ppGhost); T3.ppGhost = null; T3.render(); }
   if(Math.abs(d.d) < 0.1){ return true; }
   const e = d.e, pt = (s, k) => [+(e.p1[0] + e.u[0] * s + e.n[0] * k).toFixed(3), +(e.p1[1] + e.u[1] * s + e.n[1] * k).toFixed(3)], id = Math.max(0, ...(S.extra.extru || []).map((x) => x.id || 0)) + 1, L = d.s1 - d.s0;
   let it, msg;
@@ -6845,17 +6851,58 @@ document.addEventListener('keydown', (e) => { const d = T3 && T3.pp; if(!d || $(
   if(/^[0-9.,-]$/.test(e.key) || (e.key === 'Backspace' && d.typed)){ e.preventDefault(); e.stopImmediatePropagation(); d.typed = e.key === 'Backspace' ? d.typed.slice(0, -1) : (d.typed || '') + e.key.replace(',', '.'); d.sticky = true;
     const v = parseFloat(d.typed); if(d.dir == null) d.dir = d.d < 0 ? -1 : 1; d.d = isFinite(v) ? (v < 0 ? v : v * d.dir) : 0; d.snapped = false; ppPreview(); ppHint(); $('d3-tip').textContent = `[ ${d.typed || '…'} m ] ` + $('d3-tip').textContent; }
   else if(e.key === 'Enter' && d.typed){ e.preventDefault(); e.stopImmediatePropagation(); d.sticky = false; d.done = true; ppEnd(); } }, true);
-document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && T3 && T3.ppMode && !$('t-3d').hidden){ if(T3.pp){ T3.pp = null; T3.ctl.enabled = true; ppPreview(); } else ppMode(false); } });
+document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && T3 && T3.ppMode && !$('t-3d').hidden){ if(T3.pp || T3.prA){ T3.pp = null; prClear(); T3.ctl.enabled = true; ppCtl(false); ppPreview(); if(T3.ppRect) hint3(PR_HINT); } else ppMode(false); } });
+// ---- dessiner un rectangle sur une façade, puis le tirer ou le pousser (sans coupe)
+const PR_HINT = 'Dessiner + tirer : glissez un rectangle sur une façade (ou 2 clics), puis tirez-le vers l\'extérieur ou poussez-le vers l\'intérieur. Échap : terminer';
+// pendant qu'une surface suit la souris : clic gauche = valider, clic droit = tourner la vue, molette = zoom
+function ppCtl(on){ const c = T3.ctl; if(!T3.mb0) T3.mb0 = Object.assign({}, c.mouseButtons); c.enabled = true; c.mouseButtons = on ? { LEFT: null, MIDDLE: T3.mb0.MIDDLE, RIGHT: T3.mb0.LEFT } : Object.assign({}, T3.mb0); }
+function prClear(){ T3.prA = null; if(T3.ppGhost){ T3.sc.remove(T3.ppGhost); T3.ppGhost = null; } }
+const prP = (e, s, z, k) => new THREE.Vector3(e.p1[0] + e.u[0] * s + e.n[0] * (k || 0) - T3.o[0], z - T3.o[2], -(e.p1[1] + e.u[1] * s + e.n[1] * (k || 0) - T3.o[1]));
+function prDraw(e, s0, s1, z0, z1){ if(T3.ppGhost) T3.sc.remove(T3.ppGhost); const c = [prP(e, s0, z0, 0.05), prP(e, s1, z0, 0.05), prP(e, s1, z1, 0.05), prP(e, s0, z1, 0.05)], g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([0, 1, 2, 0, 2, 3].map((i) => c[i])), new THREE.MeshBasicMaterial({ color: 0x7048e8, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })));
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([...c, c[0]]), new THREE.LineBasicMaterial({ color: 0x5f3dc4 }))); T3.ppGhost = g; T3.sc.add(g); T3.render(); }
+// point de la façade sous la souris, accroché aux angles, coupes, fenêtres, sol et égout
+function prPoint(ev, A){ const r = T3.r.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), T3.cam); const e = A.e;
+  const q = rc.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(e.n[0], 0, -e.n[1]).normalize(), prP(e, 0, T3.o[2])), new THREE.Vector3()); if(!q) return null;
+  const E = q.x + T3.o[0], N = T3.o[1] - q.z, tol = Math.max(0.12, snapTolM(q) * 0.8), st = ev.shiftKey ? 0.1 : 0.05, near = (v, L) => { let b = null, bd = tol; if(!ev.shiftKey) L.forEach((x) => { const d = Math.abs(x - v); if(d < bd){ bd = d; b = x; } }); return b; };
+  let s = Math.max(0, Math.min(e.L, (E - e.p1[0]) * e.u[0] + (N - e.p1[1]) * e.u[1])), z = Math.max(A.zb, Math.min(A.zt, q.y + T3.o[2])); const zr = plafZr(), ss = near(s, A.S), zz = near(z, A.Z);
+  s = ss != null ? ss : Math.max(0, Math.min(e.L, Math.round(s / st) * st)); z = zz != null ? zz : zr + Math.round((z - zr) / st) * st; return { s, z, q }; }
+function prStart(ev){ if(T3.prA) return true;   // 2e clic : pris en compte au relâchement
+  const r = T3.r.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), T3.cam);
+  const h = rc.intersectObjects(T3.pick || [], false).find((x) => { const p = T3.dc && T3.dc.byKey.get(x.object.userData.key); return p && p.type !== C.OUT; }); if(!h) return false;
+  const p = T3.dc.byKey.get(h.object.userData.key); if(p.kind !== 'mur' || !(p.edge >= 0)){ hint3('Dessiner + tirer : commencez sur une façade du bâtiment (pas sur le toit ni sur un volume déjà ajouté).'); return true; }
+  const e = S.res.edges[p.edge], ps = T3.dc.pieces.filter((x) => x.edge === p.edge && x.kind === 'mur' && x.poly && x.type !== C.OUT), zs = ps.flatMap((x) => x.poly.flatMap((pg) => pg[0].map((q) => q[1]))), zb = Math.min(...zs), zt = Math.max(...zs), zr = plafZr();
+  const ws = (S.extra.fenetres || []).filter((f) => f.l > 0 && f.h > 0).map((f) => [f, winWorld(f)]).filter(([, w]) => w && Math.abs((w.E - e.p1[0]) * e.n[0] + (w.N - e.p1[1]) * e.n[1]) < 0.2 && w.nx * e.n[0] + w.ny * e.n[1] > 0.9).map(([f, w]) => [(w.E - e.p1[0]) * e.u[0] + (w.N - e.p1[1]) * e.u[1], w.Z, f.l / 2, f.h / 2]);
+  T3.prA = { e, i: p.edge, zb, zt, S: [0, e.L, ...(C.vcutsOf(S.res, S.extra).get(p.edge) || []), ...ws.flatMap((w) => [w[0] - w[2], w[0] + w[2]])], Z: [zb, zt, C.gableBase(e), ...(S.extra.cuts || []).map((c) => zr + c.z), ...ws.flatMap((w) => [w[1] - w[3], w[1] + w[3]])].filter(isFinite) };
+  const a = prPoint(ev, T3.prA); if(!a){ T3.prA = null; return true; } T3.prA.a = a; T3.prA.b = a; T3.ctl.enabled = false; return true; }
+function prMove(ev){ const A = T3.prA, b = prPoint(ev, A); if(!b || A.typed) return true; A.b = b; const a = A.a;
+  prDraw(A.e, Math.min(a.s, b.s), Math.max(a.s, b.s), Math.min(a.z, b.z), Math.max(a.z, b.z)); hint3(`Rectangle ${fmt(Math.abs(b.s - a.s))} × ${fmt(Math.abs(b.z - a.z))} m · de ${fmt(Math.min(a.z, b.z) - plafZr())} à ${fmt(Math.max(a.z, b.z) - plafZr())} m — ou tapez largeur x hauteur (p. ex. 3.5x2.4) puis Entrée`); return true; }
+function prEnd(){ const A = T3.prA, a = A.a, b = A.b, w = Math.abs(b.s - a.s), h = Math.abs(b.z - a.z);
+  if(w < 0.3 && h < 0.3){ hint3('1er angle posé : cliquez l\'angle opposé, ou tapez largeur x hauteur (p. ex. 3.5x2.4) puis Entrée.'); return true; }   // simple clic : on attend le 2e
+  if(w < 0.3 || h < 0.3){ hint3('Rectangle trop petit (0.30 m au minimum).'); return true; }
+  const e = A.e, s0 = Math.min(a.s, b.s), s1 = Math.max(a.s, b.s); let z0 = Math.min(a.z, b.z), z1 = Math.max(a.z, b.z);
+  for(let i = 0; i <= 12; i++){ const t = interp(e.top || [], s0 + (s1 - s0) * i / 12); if(isFinite(t)) z1 = Math.min(z1, t); }                 // ne dépasse pas la pente du pignon
+  let ter = -Infinity; for(let i = 0; i <= 6; i++){ const t = interp(e.terrain || [], s0 + (s1 - s0) * i / 6); if(isFinite(t)) ter = Math.max(ter, t); }
+  const ground = z0 <= A.zb + 0.02 || z0 < ter + 0.15; if(ground) z0 = A.zb;
+  const reg = [[[s0, z0], [s1, z0], [s1, z1], [s0, z1], [s0, z0]]]; let cov = 0; T3.dc.pieces.forEach((p) => { if(p.edge !== A.i || p.kind !== 'mur' || !p.poly || p.type === C.OUT) return; try { cov += polygonClipping.intersection(p.poly, reg).reduce((t, pg) => t + pg.reduce((u, r, k) => u + (k ? -1 : 1) * Math.abs(C.ringArea(r)), 0), 0); } catch(x){ cov = 1e9; } });
+  const cancel = (m) => { T3.prA = null; T3.ctl.enabled = true; prClear(); T3.render(); hint3(m); return true; };
+  if(z1 - z0 < 0.3) return cancel('Rectangle hors de la façade : recommencez.');
+  if(cov < (ground ? 0.6 : 0.95) * (s1 - s0) * (z1 - z0)) return cancel('Il y a déjà un volume ou une partie hors enveloppe à cet endroit : dessinez à côté.');
+  T3.prA = null; T3.pp = { rect: true, e, s0, s1, z0, z1, ground, d: 0, sticky: true, hit: prP(e, b.s, Math.min(z1, Math.max(z0, b.z))), nW: new THREE.Vector3(e.n[0], 0, -e.n[1]).normalize() }; ppCtl(true); T3.r.domElement.style.cursor = 'grabbing'; ppPreview(); ppHint(); return true; }
+document.addEventListener('keydown', (e) => { const A = T3 && T3.prA; if(!A || T3.pp || $('t-3d').hidden || /INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
+  if(/^[0-9.,xX*×]$/.test(e.key) || (e.key === 'Backspace' && A.typed)){ e.preventDefault(); e.stopImmediatePropagation(); A.typed = e.key === 'Backspace' ? A.typed.slice(0, -1) : (A.typed || '') + e.key.replace(',', '.').replace(/[X*×]/, 'x'); hint3(`[ ${A.typed || '…'} ] largeur x hauteur en m — Entrée : valider`); }
+  else if(e.key === 'Enter' && A.typed){ e.preventDefault(); e.stopImmediatePropagation(); const m = /^(\d*\.?\d+)x(\d*\.?\d+)$/.exec(A.typed); A.typed = ''; if(!m){ hint3('Tapez par exemple 3.5x2.4 puis Entrée.'); return; }
+    const sg = A.b.s < A.a.s ? -1 : 1, sz = A.b.z < A.a.z ? -1 : 1; A.b = { s: Math.max(0, Math.min(A.e.L, A.a.s + sg * +m[1])), z: Math.max(A.zb, Math.min(A.zt, A.a.z + sz * +m[2])) }; prEnd(); } }, true);
 // ============================================================ barre d'outils 3D : un seul outil actif à la fois, aide des raccourcis, colonne repliable
-const TOOL_IDS = { sel: 'd3-tsel', meas: 'd3-meas', h: 'd3-hcut', v: 'd3-vcut', roof: 'd3-rdiv', pp: 'd3-pp', win: 'd3-wmode' };
-const toolCur = () => !T3 ? 'sel' : T3.measMode ? 'meas' : T3.cutMode === 'h' ? 'h' : T3.cutMode === 'v' ? (T3.rdiv ? 'roof' : 'v') : T3.ppMode ? 'pp' : T3.winMode ? 'win' : 'sel';
+const TOOL_IDS = { sel: 'd3-tsel', meas: 'd3-meas', h: 'd3-hcut', v: 'd3-vcut', roof: 'd3-rdiv', pp: 'd3-pp', pr: 'd3-pr', win: 'd3-wmode' };
+const toolCur = () => !T3 ? 'sel' : T3.measMode ? 'meas' : T3.cutMode === 'h' ? 'h' : T3.cutMode === 'v' ? (T3.rdiv ? 'roof' : 'v') : T3.ppMode ? (T3.ppRect ? 'pr' : 'pp') : T3.winMode ? 'win' : 'sel';
 function syncTools(){ const c = toolCur(); Object.entries(TOOL_IDS).forEach(([k, id]) => $(id).setAttribute('aria-pressed', k === c ? 'true' : 'false')); $('d3-vpair-l').hidden = c !== 'v'; }
 function useTool(k){ if(!T3 || !S.res) return; const c = toolCur(); if(T3.gdraw) gdCancel(); T3.plafPick = false;
-  if(c === 'meas') measMode(false); else if(c === 'h' || c === 'v' || c === 'roof') setCutMode(T3.cutMode); else if(c === 'pp') ppMode(false); else if(c === 'win') setWinMode(false);
+  if(c === 'meas') measMode(false); else if(c === 'h' || c === 'v' || c === 'roof') setCutMode(T3.cutMode); else if(c === 'pp' || c === 'pr') ppMode(false); else if(c === 'win') setWinMode(false);
   T3.rdiv = false; T3.r.domElement.style.cursor = ''; hint3('');
   if(k !== c && k !== 'sel'){
     if(T3.view === 'ori') document.querySelector('[data-view=cecb]').click();
-    if(k === 'meas') measMode(true); else if(k === 'h' || k === 'v') setCutMode(k); else if(k === 'pp') ppMode(true); else if(k === 'win') setWinMode(true);
+    if(k === 'meas') measMode(true); else if(k === 'h' || k === 'v') setCutMode(k); else if(k === 'pp') ppMode(true); else if(k === 'pr') ppMode(true, true); else if(k === 'win') setWinMode(true);
     else if(k === 'roof'){ setCutMode('v'); T3.rdiv = true; hint3('Diviser le toit : cliquez 2 points sur le toit (accroche aux angles et arêtes) · Maj sur le 2e : seulement les pans entre les 2 points · Échap : terminer'); } }
   syncTools(); renderWiz(); }
 Object.entries(TOOL_IDS).forEach(([k, id]) => { $(id).onclick = () => useTool(k); });
@@ -6865,8 +6912,8 @@ $('d3-help').addEventListener('click', (e) => { if(e.target === $('d3-help')) he
 document.addEventListener('click', (e) => { const m = $('d3-exp'); if(m.open && (!m.contains(e.target) || e.target.closest('button'))) m.open = false; });
 document.addEventListener('keydown', (e) => { if($('t-3d').hidden || e.ctrlKey || e.metaKey || e.altKey || $('d3-help').open || /INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
   if(e.key === '?'){ e.preventDefault(); helpDlg(true); return; }
-  if(!T3 || !S.res || T3.gdraw || T3.pp) return;
-  const k = { s: 'sel', m: 'meas', h: 'h', v: 'v', d: 'roof', p: 'pp', f: 'win' }[e.key.toLowerCase()]; if(k && !e.shiftKey){ e.preventDefault(); if(k !== toolCur()) useTool(k); } });
+  if(!T3 || !S.res || T3.gdraw || T3.pp || T3.prA) return;
+  const k = { s: 'sel', m: 'meas', h: 'h', v: 'v', d: 'roof', p: 'pp', r: 'pr', f: 'win' }[e.key.toLowerCase()]; if(k && !e.shiftKey){ e.preventDefault(); if(k !== toolCur()) useTool(k); } });
 // colonne de gauche repliable : repliée à la 1re ouverture de la 3D ; ensuite le choix de l'utilisateur est gardé
 function sideFold(on, user){ document.querySelector('.grid').classList.toggle('folded', on); $('foldbar').hidden = !on; if(user) S.foldUser = true;
   if(on) $('fb-adr').textContent = ($('q').value || '').trim(); setTimeout(() => { resize3D(); if(!$('t-plans').hidden) resizeViewer(); }, 30); }
@@ -6942,6 +6989,7 @@ const TIPS = [
   ['#d3-vcut', 'Coupe verticale', 'Sépare une façade en deux, par exemple partie ancienne et partie rénovée, ou mur contre le voisin.', 'V'],
   ['#d3-rdiv', 'Diviser le toit', '2 clics sur le toit. Permet de mettre une moitié hors enveloppe ; le mur entre les deux est créé tout seul. Maj sur le 2e clic : seulement les pans entre les points.', 'D'],
   ['#d3-pp,#wz-pp', 'Pousser / tirer', 'Glissez une façade dehors pour une extension, dedans pour une loggia ou un garage. Ou cliquez-la, tapez la distance (− pour l\'intérieur) et Entrée.', 'P'],
+  ['#d3-pr,#wz-pr', 'Dessiner + tirer', 'Dessinez un rectangle sur une façade, puis tirez-le (volume, bow-window) ou poussez-le (loggia, porte de garage en retrait). Aucune coupe nécessaire.', 'R'],
   ['#d3-wmode', 'Fenêtres', 'Un clic pose une fenêtre du type choisi. Glisser : déplacer. Ctrl + glisser : dupliquer. Suppr : effacer.', 'F'],
   ['#d3-vpair-l', 'En face + toiture', 'La coupe verticale traverse tout le bâtiment : façade d\'en face et toit compris.'],
   ['[data-view=cecb]', 'Couleurs par type', 'Une couleur par élément CECB. Permet de repérer une paroi mal classée.'],
