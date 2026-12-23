@@ -170,6 +170,14 @@ input[type=number]{width:90px;font-family:var(--mono);font-size:13px}
 .pending label{margin:0;font-size:12px;color:var(--muted);font-weight:500}
 .field{display:flex;flex-direction:column;gap:3px}
 .mlist{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column}
+.ttsw{margin-left:auto;display:inline-flex;gap:6px;align-items:center;font-weight:400;font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap}
+#bulle{position:fixed;inset:auto;margin:0;z-index:9999;max-width:320px;width:max-content;padding:9px 12px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font:13px/1.45 var(--sans);box-shadow:0 6px 22px rgba(0,0,0,.28);pointer-events:none;overflow:visible}
+#bulle[hidden]{display:none}#bulle b{font-size:13px}#bulle p{margin:2px 0 0}#bulle .own{opacity:.75;font-size:12px;margin-top:5px}
+#bulle kbd{float:right;margin-left:12px;padding:0 6px;border:1px solid currentColor;border-radius:4px;font:11px/17px var(--mono);opacity:.8}
+#bulle i{position:absolute;top:-5px;width:10px;height:10px;background:inherit;transform:rotate(45deg)}#bulle.up i{top:auto;bottom:-5px}
+.hb{cursor:help}th.hb{text-decoration:underline dotted;text-underline-offset:3px}
+h2.hb::after,h3.hb::after{content:"?";display:inline-block;margin-left:6px;width:14px;height:14px;border:1px solid currentColor;border-radius:50%;font:600 10px/13px var(--sans);text-align:center;letter-spacing:0;vertical-align:1px;opacity:.6}
+.nobulle .hb{cursor:auto;text-decoration:none}.nobulle .hb::after{display:none}
 .mlist li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
 .mlist li .v{font-family:var(--mono);margin-left:auto;white-space:nowrap}
 .x{background:transparent;border:none;color:var(--muted);padding:2px 6px;font-size:16px;line-height:1}
@@ -245,6 +253,7 @@ body.noscroll{overflow:hidden}
 <header>
   <h1>Métré 3D</h1>
   <p>Enveloppe SIA 380/1 depuis swissBUILDINGS3D · résultat dans le template CECB v24</p>
+  <label class="ttsw"><input type="checkbox" id="tt-on" checked> Bulles d'aide</label>
 </header>
 
 <div class="grid">
@@ -434,7 +443,7 @@ body.noscroll{overflow:hidden}
         <h3 style="margin:16px 0 6px">Éléments CECB</h3>
         <div class="tablewrap"><table class="edit" id="d3-lines"><thead><tr><th>Code</th><th>Dénomination</th><th>Type</th><th>Orient.</th><th class="n">Brut m²</th><th class="n">Ouvert. m²</th><th class="n">Net m²</th></tr></thead><tbody></tbody><tfoot><tr id="d3-tot"></tr></tfoot></table></div>
         <p class="note" id="d3-wins"></p>
-        <p class="note">Découpe automatique : terrain swissALTI3D (hors-sol / enterré), base de l'enveloppe (Compléments › zBase) et égout (pignons). Types par défaut selon combles et sous-sol ; chaque clic les remplace. Ces lignes sont celles de « Export CECB ».</p>
+        <p class="note">Découpe automatique : terrain swissALTI3D (hors-sol / enterré), base de l'enveloppe (panneau Sous-sol) et égout (pignons). Types par défaut selon combles et sous-sol ; chaque clic les remplace. Ces lignes sont celles de « Export CECB ».</p>
       </div>
     </section>
 
@@ -1534,15 +1543,17 @@ body.noscroll{overflow:hidden}
     const eg = b.props.EGID;
     if (eg != null) for (const r of roofs) if (r.egid === eg) for (const t of r.faces) roofDebord += norm(newell(t)) / 2;
 
-    // volume hors-sol
-    let V = 0;
+    // volume hors-sol : intégrale sur le solide (origine locale) ; si la maquette n'est pas fermée, volume sous les pans de toit
+    const allT = edges.flatMap((e) => e.terrain.map((q) => q[1]));
+    const tMean = tRef, o0 = b.footprint[0], zb0 = b.zbottom;
+    let V = 0, Vp = 0;
     for (const t of b.faces) for (let k = 1; k < t.length - 1; k++) {
-      const a = t[0], c = t[k], d = t[k + 1];
+      const [a, c, d] = [t[0], t[k], t[k + 1]].map((q) => [q[0] - o0[0], q[1] - o0[1], q[2] - zb0]);
       V += (a[0] * (c[1] * d[2] - c[2] * d[1]) - a[1] * (c[0] * d[2] - c[2] * d[0]) + a[2] * (c[0] * d[1] - c[1] * d[0])) / 6;
     }
-    V = Math.abs(V);
-    const allT = edges.flatMap((e) => e.terrain.map((q) => q[1]));
-    const tMean = tRef;
+    for (const p of pans) for (const f of p.faces) { const t = f; for (let k = 1; k < t.length - 1; k++) {
+      const a = t[0], c = t[k], d = t[k + 1]; Vp += Math.abs((c[0] - a[0]) * (d[1] - a[1]) - (c[1] - a[1]) * (d[0] - a[0])) / 2 * ((a[2] + c[2] + d[2]) / 3 - dz - zb0); } }
+    V = Math.abs(V); if (Vp > 0 && Math.abs(V - Vp) > 0.15 * Vp) V = Vp;
     const Vhs = V - b.fpArea * (tMean - dz - b.zbottom);
     const rect = minRect(b.footprint);
 
@@ -4939,6 +4950,9 @@ function shadeScene(){
     const d = Math.min(...q.map((p) => Math.hypot(p[0] - cx, p[1] - cy))); if(d < 120) add(o.faces, dz); });
   add(b.faces, dz);                                                                // le bâtiment lui-même (ailes, décrochements)
   { const rest = b.__rest || (b.__orig && b.__orig.__rest); if(rest) add(rest, dz); }   // partie séparée (autre adresse) : obstacle
+  exList().filter((x) => x.kind === 'up' && x.n).forEach((x) => {                    // volumes en étage : ils ombragent les fenêtres dessous et à côté
+    const o = (q) => [q[0] + x.n[0] * x.d, q[1] + x.n[1] * x.d], R = [x.A, x.B, o(x.B), o(x.A)], at = (z) => R.map((q) => [q[0], q[1], z]), a = at(x.z0), c = at(x.z1);
+    add([a, c, ...R.map((_, i) => [a[i], a[(i + 1) % 4], c[(i + 1) % 4], c[i]])], 0); });
   const eg = b.props.EGID; (S.roofs || []).filter((r) => r.egid === eg).forEach((r) => add(r.faces, 0));   // toiture avec débords
   return groups;
 }
@@ -4999,10 +5013,16 @@ function computeShading(){
   if(!S.res) return null; const DC = cecbData(); if(!DC) return null;
   const groups = shadeScene(), sun = sunDirs(S.sel && S.sel.lat ? S.sel.lat : 46.8), sky = skyDirs();
   const Bh = sun.reduce((s, x) => s + x.gh, 0), kd = 0.55 / 0.45;                // diffus / direct (horizontal), période de chauffage
-  const out = [];
+  const out = [], ints = exList().filter((x) => x.kind === 'int').map((x) => { const L = Math.hypot(x.B[0] - x.A[0], x.B[1] - x.A[1]), u = [(x.B[0] - x.A[0]) / L, (x.B[1] - x.A[1]) / L];
+    const e = x.n ? null : S.res.edges.find((q) => Math.abs((x.A[0] - q.p1[0]) * q.n[0] + (x.A[1] - q.p1[1]) * q.n[1]) < 0.1 && Math.abs(q.u[0] * u[0] + q.u[1] * u[1]) > 0.99); return { x, L, u, n: x.n || (e && e.n) }; }).filter((q) => q.n);
   (S.extra.fenetres || []).forEach((f) => {
-    const w = DC.winOf.get(f); if(!w || w.out || !f.pos || !f.facade || /^Pan /.test(f.facade)){ return; }
-    const loc = locateOn(f.facade, f.pos.s); if(!loc) return; const e = loc.e, zb = zAbs(f.facade, f.pos); if(!isFinite(zb)) return;
+    const w = DC.winOf.get(f); if(!w || w.out || (!f.pos && !f.posw) || !f.facade || /^Pan /.test(f.facade)){ return; }
+    let e, zb, loc; if(f.posw){ const q = f.posw, u = [-q.ny, q.nx]; e = { p1: [q.E, q.N], u, n: [q.nx, q.ny] }; loc = { e, sl: 0 }; zb = q.Z - f.h / 2; }   // fenêtre posée par coordonnées (volume, mur en retrait)
+    else { loc = locateOn(f.facade, f.pos.s); if(!loc) return; e = loc.e; zb = zAbs(f.facade, f.pos); } if(!isFinite(zb)) return;
+    // fenêtre au fond ou sur le côté d'un volume creusé (loggia) : le rayon doit sortir par l'ouverture, puis on teste les obstacles depuis là
+    const rec = f.posw && ints.find((t) => { const dx = f.posw.E - t.x.A[0], dy = f.posw.N - t.x.A[1], a = dx * t.u[0] + dy * t.u[1], k = -(dx * t.n[0] + dy * t.n[1]); return a > -0.1 && a < t.L + 0.1 && k > 0.05 && k < t.x.d + 0.1 && f.posw.Z > t.x.z0 && f.posw.Z < t.x.z1; });
+    const block = (o, d) => { if(!rec) return rayHit(groups, o, d); const c = d[0] * rec.n[0] + d[1] * rec.n[1]; if(c <= 1e-6) return true; const dx = o[0] - rec.x.A[0], dy = o[1] - rec.x.A[1], t = -(dx * rec.n[0] + dy * rec.n[1]) / c;
+      const a = dx * rec.u[0] + dy * rec.u[1] + (d[0] * rec.u[0] + d[1] * rec.u[1]) * t, z = o[2] + d[2] * t; if(a < 0 || a > rec.L || z < rec.x.z0 || z > rec.x.z1) return true; const t2 = t + 0.08 / c; return rayHit(groups, [o[0] + d[0] * t2, o[1] + d[1] * t2, o[2] + d[2] * t2], d); };
     const n = [e.n[0], e.n[1], 0], pts = [], rv = revealOf(f, DC), hz = S.horizon ? horizonAt(S.horizon, zb + f.h / 2) : null;
     // 3 × 3 points sur le vitrage ; embrasure : le rayon doit ressortir par l'ouverture (linteau, tableaux, appui)
     [0.17, 0.5, 0.83].forEach((du0) => [0.17, 0.5, 0.83].forEach((dv) => { const du = du0 - 0.5, sl = loc.sl + du * f.l;
@@ -5011,13 +5031,13 @@ function computeShading(){
       return Math.abs(q.pu + ou) > f.l / 2 || q.pv + ov > f.h || q.pv + ov < 0; };
     let b0 = 0, b1 = 0, s0 = 0, s1 = 0;
     pts.forEach((q) => { const o = q.o;
-      sun.forEach((x) => { const c = x.d[0] * n[0] + x.d[1] * n[1]; if(c <= 0) return; const g = x.dni * c; b0 += g; if(!inRev(q, x.d) && !hzBlock(hz, x.d) && !rayHit(groups, o, x.d)) b1 += g; });
-      sky.forEach((x) => { const c = x.d[0] * n[0] + x.d[1] * n[1]; if(c <= 0) return; const g = x.w * c; s0 += g; if(!inRev(q, x.d) && !hzBlock(hz, x.d) && !rayHit(groups, o, x.d)) s1 += g; });
+      sun.forEach((x) => { const c = x.d[0] * n[0] + x.d[1] * n[1]; if(c <= 0) return; const g = x.dni * c; b0 += g; if(!inRev(q, x.d) && !hzBlock(hz, x.d) && !block(o, x.d)) b1 += g; });
+      sky.forEach((x) => { const c = x.d[0] * n[0] + x.d[1] * n[1]; if(c <= 0) return; const g = x.w * c; s0 += g; if(!inRev(q, x.d) && !hzBlock(hz, x.d) && !block(o, x.d)) s1 += g; });
     });
     const D0 = 0.5 * kd * Bh * pts.length;                                        // diffus du ciel sur une paroi verticale, sans obstacle
     const fs = (b1 + D0 * (s1 / (s0 || 1))) / ((b0 + D0) || 1);
     // angle d'horizon dans l'axe de la fenêtre (info, pour comparaison avec les tableaux SIA)
-    let ha = 0; for(let a = 0; a <= 60; a += 1){ const r = a * Math.PI / 180, d = [Math.cos(r) * n[0], Math.cos(r) * n[1], Math.sin(r)]; if(!hzBlock(hz, d) && !rayHit(groups, pts[4].o, d)){ ha = a; break; } ha = a; }
+    let ha = 0; for(let a = 0; a <= 60; a += 1){ const r = a * Math.PI / 180, d = [Math.cos(r) * n[0], Math.cos(r) * n[1], Math.sin(r)]; if(!hzBlock(hz, d) && !block(pts[4].o, d)){ ha = a; break; } ha = a; }
     out.push({ f, fs: Math.round(fs * 100) / 100, hz: ha, rev: rv, dir: s1 / (s0 || 1), beam: b0 ? b1 / b0 : 1 });
   });
   return out;
@@ -5205,7 +5225,7 @@ function renderDecomp(){
       return `<tr data-wl="${i}" class="${on ? 'on' : ''}"><td class="mono" style="white-space:nowrap"><span class="dot" style="background:${x.cat === 'Porte' ? '#c08457' : '#9fd3ff'}"></span> ${x.code}</td><td>${esc(x.name || '—')} <span class="note">(${x.n} pce${x.n > 1 ? 's' : ''})</span></td><td>${esc(x.cat)}</td><td>${esc(x.o)}</td><td class="n">${fmt(x.A)}</td><td class="n">—</td><td class="n">${fmt(x.A)}</td></tr>`; }).join('');
   $('d3-tot').innerHTML = `<td colspan="4">Enveloppe thermique (${DC.lines.length} éléments${DC.pieces.some((p) => p.type === C.OUT) ? ', hors enveloppe exclus' : ''})</td><td class="n">${fmt(tot.g)}</td><td class="n">${fmt(tot.o)}</td><td class="n"><b>${fmt(tot.n)}</b></td>`;
   const nw = DC.wins.filter((w) => !w.out).length, no = DC.wins.length - nw;
-  $('d3-wins').textContent = DC.wins.length ? `${nw} ouverture(s) rattachée(s) à leur élément parent${no ? `, ${no} hors enveloppe` : ''} — surfaces déduites dans la colonne « Ouvertures ».` : 'Aucune ouverture saisie (onglet Plans ou Compléments).';
+  $('d3-wins').textContent = DC.wins.length ? `${nw} ouverture(s) rattachée(s) à leur élément parent${no ? `, ${no} hors enveloppe` : ''} — surfaces déduites dans la colonne « Ouvertures ».` : 'Aucune ouverture saisie (onglet 2 ou outil Fenêtres).';
 }
 function renderCuts(){
   const cuts = S.extra.cuts || [], tb = $('d3-cuts').tBodies[0];
@@ -6555,6 +6575,9 @@ function winWorld(f){ if(f.posw) return f.posw; if(!f.pos || f.gen === 'quick' |
 function volWins(it, from, to){ if(!it.n || !it.B || Math.abs(to - from) < 0.01) return 0; let n = 0; const L = Math.hypot(it.B[0] - it.A[0], it.B[1] - it.A[1]), u = [(it.B[0] - it.A[0]) / L, (it.B[1] - it.A[1]) / L];
   (S.extra.fenetres || []).forEach((f) => { const w = winWorld(f); if(!w || w.nx * it.n[0] + w.ny * it.n[1] < 0.9) return; const dx = w.E - it.A[0], dy = w.N - it.A[1], a = dx * u[0] + dy * u[1], k = dx * it.n[0] + dy * it.n[1];
     if(a < 0 || a > L || w.Z < it.z0 || w.Z > it.z1 || Math.abs(k - from) > 0.2) return; f.posw = Object.assign({}, w, { k: null, E: +(w.E + it.n[0] * (to - from)).toFixed(3), N: +(w.N + it.n[1] * (to - from)).toFixed(3) }); n++; }); return n; }
+// une fenêtre posée par coordonnées qui se trouve sur une vraie façade reprend sa position normale (repère façade)
+function winBack(){ (S.extra.fenetres || []).forEach((f) => { const q = f.posw; if(!q || q.k != null || !f.facade) return; const F = facFrame(f.facade); if(!F) return; const g = Object.assign({}, f, { pos: { s: +((q.E * F.r[0] + q.N * F.r[1] - F.t0) / F.W).toFixed(5), dR: +(ridge3D() - (q.Z - f.h / 2)).toFixed(3) } }); delete g.posw;
+    const w = g.pos.s >= 0 && g.pos.s <= 1 && winWorld(g); if(w && Math.hypot(w.E - q.E, w.N - q.N, w.Z - q.Z) < 0.1 && poswPiece(S.res, window.cecbData().pieces.filter((p) => p.edge >= 0), q)){ f.pos = g.pos; delete f.posw; } }); }
 const volOff = (x) => x.kind === 'int' ? -x.d : x.kind === 'up' ? (x.chauffe ? x.d : 0) : x.src === 'pp' && x.chauffe ? x.dp : 0;   // position de la façade avant par rapport à l'origine
 const kpPts = (g) => g.w ? kpSamples(g.mp) : g.planes.flatMap((pl) => kpSamples(pl.mp).map(([x, y]) => [x, y, kpZ(pl, x, y)]));
 function kpBest(gN, olds){ const pts = kpPts(gN); if(!pts.length) return null; const n = new Map(); pts.forEach((pt) => { const o = olds.find((q) => kpHit(gN, q.g, pt)); if(o) n.set(o, (n.get(o) || 0) + 1); });
@@ -6582,7 +6605,8 @@ async function exApplyIn(geom, msg){
   try { await analyseBuilding(S.bOrig, S.whyOrig, S.manualOrig); } catch(ex){ status('Calcul : ' + ex.message, true); return; }
   let lost = 0; if(kp){ lost = keepPut(kp);
     ww.forEach((w, f) => { if(!w) return; if(f.posw){ f.posw.k = null; return; } const n = winWorld(f); if(!n || Math.hypot(n.E - w.E, n.N - w.N, n.Z - w.Z) > 0.1) f.posw = w; });   // la fenêtre reste où elle était, même si la façade a changé de repère
-    complementsChanged(); }
+    winBack(); complementsChanged(); }
+  else winBack();
   undoLater(); renderWiz(); if(msg) status(msg + (lost ? ' Attention : un type choisi à la main n\'a pas retrouvé sa paroi, contrôlez la 3D.' : ''));
 }
 // ============================================================ assistants Combles / Sous-sol (panneau à droite de la 3D)
@@ -6798,6 +6822,230 @@ function sideFold(on, user){ document.querySelector('.grid').classList.toggle('f
   if(on) $('fb-adr').textContent = ($('q').value || '').trim(); setTimeout(() => { resize3D(); if(!$('t-plans').hidden) resizeViewer(); }, 30); }
 $('fb-open').onclick = () => sideFold(false, true); $('side-fold').onclick = () => sideFold(true, true); $('fb-save').onclick = () => $('d-save').click();
 new MutationObserver(() => { const s = $('status'), f = $('fb-st'); f.textContent = s.textContent; f.title = s.textContent; f.classList.toggle('err', s.classList.contains('err')); }).observe($('status'), { childList: true, characterData: true, subtree: true, attributes: true });
+// ============================================================ bulles d'aide : une explication au survol de chaque bouton, champ et titre
+// [sélecteur CSS, titre, texte, touche]. Le texte propre à l'élément (attribut title) est ajouté s'il apporte une valeur calculée ('+').
+const TIPS = [
+  // colonne de gauche
+  ['#side-fold', 'Replier la colonne', 'Cache la colonne de gauche pour agrandir la 3D ou les plans. « ☰ Bâtiment et dossier » la rouvre.'],
+  ['#fb-open', 'Rouvrir la colonne', 'Affiche de nouveau l\'adresse, la tuile 3D et le dossier.'],
+  ['#q,label[for=q]', 'Adresse du bâtiment', 'Tapez une adresse suisse ou des coordonnées MN95, par exemple « 2525824.5 1156594.6 ». Le bâtiment situé sous ce point est analysé.'],
+  ['#b-search', 'Chercher', 'Trouve l\'adresse, l\'EGID et les données RegBL, puis indique la tuile 3D à télécharger.'],
+  ['#drop,#file,label[for=file]', 'Tuile swissBUILDINGS3D', 'Déposez ici le fichier .gdb.zip téléchargé sur la page swisstopo, sans le décompresser. Il contient tous les bâtiments du secteur.'],
+  ['#d-save,#fb-save', 'Enregistrer le dossier', 'Télécharge un fichier .json avec l\'adresse, les réglages, les types et les mesures. Les plans PDF n\'y sont pas : gardez-les à côté.'],
+  ['#d-open,#d-file', 'Ouvrir un dossier', 'Reprend un dossier .json enregistré. Redéposez ensuite les plans PDF si vous en avez besoin.'],
+  ['#opt-terrain,label[for=opt-terrain]', 'Terrain réel', 'Coché : le terrain est lu le long de chaque façade (swissALTI3D). Décoché : une seule altitude pour tout le bâtiment.'],
+  ['#tpl,label[for=tpl]', 'Autre modèle Excel', 'Remplace le modèle de métré v24. Le fichier doit avoir la même structure.'],
+  ['#cecb-file,label[for=cecb-file],#cb-file', 'Fichier de l\'outil CECB', 'Dans l\'outil CECB, « Générer template excel » pour ce bâtiment, puis choisissez ce fichier ici. Il sera rempli et prêt à réimporter.'],
+  // onglets et barre du haut
+  ['#tb-res', '1 · Bâtiment', 'Résultat de l\'analyse : surfaces, plan coté et points à vérifier. À contrôler en premier.'],
+  ['#tb-plans', '2 · Plans et fenêtres', 'Saisie des fenêtres et portes, depuis les plans PDF, une photo ou à la main. Le chiffre est le nombre de plans chargés.'],
+  ['#tb-3d', '3 · Enveloppe 3D', 'Le cœur de l\'outil : combles, sous-sol, extensions, type de chaque paroi et fenêtres.'],
+  ['#tb-cecb', '4 · CECB', 'SRE, valeurs U et b, ombrage, ponts thermiques, puis export. Le chiffre est le nombre d\'informations encore manquantes.'],
+  ['#guide [data-go=dl-x],#dl-x', 'Excel métré', 'Télécharge le métré complet (surfaces, ouvertures, hypothèses) dans le modèle v24.'],
+  ['#guide [data-go],#dl-c,#cb-export', 'Export CECB', 'Remplit le fichier de l\'outil CECB : parois, fenêtres, valeurs U et b, ponts thermiques. Les valeurs manquantes sont listées avant l\'export.'],
+  ['#guide', 'Prochaine étape', 'Ce qu\'il reste à faire, dans l\'ordre conseillé.'],
+  ['#undo', 'Annuler', 'Revient une action en arrière.', 'Ctrl+Z'], ['#redo', 'Rétablir', 'Refait l\'action annulée.', 'Ctrl+Y'],
+  // 1 bâtiment
+  ['#dl-s', 'Plan SVG', 'Télécharge le plan coté de l\'emprise en dessin vectoriel.'],
+  ['#dl-j', 'JSON', 'Données brutes de l\'analyse, pour contrôle ou pour un autre programme.'],
+  ['#emp-go', 'Tracer l\'emprise', 'Quand la 3D couvre plusieurs bâtiments accolés : dessinez le contour du vôtre sur le plan. Seule cette partie est gardée.'],
+  ['#sp-go', 'Couper par une ligne', 'Quand la 3D englobe aussi le voisin : 2 clics sur la limite, puis choisissez le côté à garder.'],
+  ['#keep-nubs,label:has(#keep-nubs)', 'Petits appendices', 'Les bouts de mur de moins de 0.5 m qui dépassent aux angles sont supprimés. Cochez si ce sont de vrais volumes.'],
+  ['#emp-add', 'Combler / agrandir', 'Ferme un retrait qui n\'existe pas en réalité : cliquez les angles de part et d\'autre, puis Entrée.'],
+  ['#cad-on,label:has(#cad-on)', 'Fond cadastre', 'Affiche le plan cadastral sous l\'emprise, pour vérifier les limites.'],
+  ['#c-gl,label:has(#c-gl)', 'Ligne de terre droite', 'Relie les deux angles de chaque façade par une droite au lieu de suivre toutes les bosses du terrain.'],
+  ['#c-ground-ok', 'Appliquer', 'Recalcule les murs avec les altitudes de terrain saisies.'],
+  ['#c-ground-reset', 'Valeurs swissALTI3D', 'Oublie vos corrections et reprend le terrain mesuré.'],
+  ['#c-corr input', 'Longueur d\'après les plans', 'Tapez la cote du plan pour cette orientation. La maquette 3D est ajustée à cette longueur.'],
+  ['#c-corr-ok', 'Appliquer à la maquette', 'Étire ou réduit la maquette pour respecter les cotes saisies.'],
+  ['#c-corr-reset', 'Revenir à la 3D swisstopo', 'Efface les corrections de longueur.'],
+  ['#c-reset', 'Paramètres par défaut', 'Remet à zéro combles, sous-sol, terrain, longueurs et types. Les fenêtres et la SRE sont conservées.'],
+  // 2 plans
+  ['#pl-add,#pl-file', 'Ajouter des plans', 'Élévations d\'architecte en PDF, ou photos de façade.'],
+  ['#pl-sel', 'Page affichée', 'Choisit le plan ou la page à travailler.'],
+  ['#pl-auto', 'Auto : élévations', 'Cherche sur toutes les pages les façades, l\'échelle et les fenêtres. Contrôlez toujours le résultat page par page.'],
+  ['[data-tool=pan]', 'Déplacer', 'Glissez pour bouger le plan, molette pour zoomer.'],
+  ['[data-tool=rect]', 'Fenêtre', 'Encadrez une fenêtre d\'un coin à l\'autre. Tirez ses coins pour la corriger.'],
+  ['#pl-same', 'Trouver les identiques', 'Cherche sur la page les fenêtres qui ressemblent à la dernière encadrée et vous les propose.'],
+  ['[data-tool=ref]', 'Repère façade', '3 clics : pied du mur gauche, pied du mur droit, faîte. Le plan est alors calé sur la 3D et les fenêtres tombent au bon endroit.'],
+  ['[data-tool=photo]', 'Redresser une photo', 'Cliquez les 4 angles du mur : la photo devient une façade à l\'échelle.'],
+  ['#pl-full', 'Plein écran', 'Agrandit le plan. Échap pour sortir.', 'F'],
+  ['#pl-more', 'Plus d\'outils', 'Détection dans une zone, échelle, longueur et surface.'],
+  ['[data-tool=detect]', 'Détecter les fenêtres', 'Encadrez une façade : les fenêtres dessinées à l\'intérieur sont proposées.'],
+  ['[data-tool=cal]', 'Échelle', 'Cliquez les 2 bouts d\'une cote connue et tapez sa longueur. À faire sur un scan.'],
+  ['[data-tool=len]', 'Longueur', '2 clics pour mesurer. Maj : ligne bien droite.'],
+  ['[data-tool=poly]', 'Surface', 'Cliquez le contour, fermez sur le 1er point. Le résultat peut remplir la SRE d\'un niveau.'],
+  ['#pl-snap', 'Accrochage', 'Le curseur se colle aux angles et aux traits du PDF. Alt : sans accrochage.'],
+  ['#pl-ratio,#pl-ratio-wrap label', 'Échelle du PDF', 'Échelle écrite sur le plan, par exemple 100 pour 1:100. Valable seulement si le PDF n\'a pas été réduit.'],
+  ['#pl-ratio-ok', 'Appliquer', 'Utilise cette échelle pour la page.'],
+  ['#pl-undo', 'Dernier point', 'Efface le dernier point cliqué.', '⌫'], ['#pl-cancel', 'Recommencer', 'Abandonne la mesure en cours.', 'Échap'],
+  ['#w-fac', 'Façade', 'Façade sur laquelle se trouve la fenêtre.'], ['#w-niv', 'Niveau', 'Étage de la fenêtre, repris dans la liste.'], ['#w-nb', 'Nombre', 'Combien de fenêtres identiques à celle-ci.'],
+  ['#w-ok', 'Ajouter', 'Ajoute cette fenêtre à la liste.'], ['#w-same', 'Ajouter + identiques', 'Ajoute la fenêtre, puis cherche sur la page toutes celles qui lui ressemblent.'], ['#w-no', 'Annuler', 'Ferme sans rien ajouter.'],
+  ['#qw-3d-go', 'Poser sur la 3D', 'Ouvre la 3D avec l\'outil Fenêtres : un clic sur un mur pose une fenêtre.'],
+  ['#qw-photo', 'Photo de façade', 'Ajoutez une photo, redressez-la, puis encadrez les fenêtres dessus.'],
+  ['#qw-addf,#qw-addp,#qw-addv', 'Nouveau type', 'Un type = une dimension (F1 = 1.20 × 1.40 m). Créez-le une fois, puis posez-le ou comptez-le autant de fois que nécessaire.'],
+  ['#c-win-add', 'Ajouter une ligne', 'Saisie à la main d\'une fenêtre ou d\'une porte, sans plan ni 3D.'],
+  // 3 enveloppe 3D : barre d'outils
+  ['#d3-tsel', 'Sélectionner', 'Clic : un morceau. Ctrl + clic : en ajouter. Maj + clic : tout l\'élément CECB. Changez ensuite son type ou son nom dans la bulle en haut à droite de la 3D.', 'S'],
+  ['#d3-meas', 'Mesurer', 'Cliquez des points : longueurs et total. Revenez sur le 1er point pour une surface. Ne change rien au métré.', 'M'],
+  ['#d3-hcut', 'Coupe horizontale', 'Sépare les façades à une hauteur, par exemple rez en pierre et étage en bois. Cliquée sur le toit, elle place le plancher des combles.', 'H'],
+  ['#d3-vcut', 'Coupe verticale', 'Sépare une façade en deux, par exemple partie ancienne et partie rénovée, ou mur contre le voisin.', 'V'],
+  ['#d3-rdiv', 'Diviser le toit', '2 clics sur le toit. Permet de mettre une moitié hors enveloppe ; le mur entre les deux est créé tout seul. Maj sur le 2e clic : seulement les pans entre les points.', 'D'],
+  ['#d3-pp,#wz-pp', 'Pousser / tirer', 'Glissez une façade dehors pour une extension, dedans pour une loggia ou un garage. Ou cliquez-la, tapez la distance (− pour l\'intérieur) et Entrée.', 'P'],
+  ['#d3-wmode', 'Fenêtres', 'Un clic pose une fenêtre du type choisi. Glisser : déplacer. Ctrl + glisser : dupliquer. Suppr : effacer.', 'F'],
+  ['#d3-vpair-l', 'En face + toiture', 'La coupe verticale traverse tout le bâtiment : façade d\'en face et toit compris.'],
+  ['[data-view=cecb]', 'Couleurs par type', 'Une couleur par élément CECB. Permet de repérer une paroi mal classée.'],
+  ['[data-view=ori]', 'Couleurs par orientation', 'Une couleur par orientation. Cette vue sert seulement au contrôle.'],
+  ['#d3-exp>summary', 'Exporter la 3D', 'Façades colorées en PDF ou modèle pour SketchUp.'],
+  ['#d3-pdf', 'Façades en PDF', 'Une page par façade, cotée et à l\'échelle, avec la légende. Utile en annexe du rapport.'],
+  ['#d3-dae', 'SketchUp', 'Fichier .dae : dans SketchUp, Fichier › Importer.'],
+  ['#d3-max', 'Plein écran', 'La 3D prend toute la fenêtre. Échap pour revenir.'],
+  ['#d3-helpb', 'Aide et raccourcis', 'Toutes les touches et tous les gestes de la souris.', '?'],
+  // bulle de sélection
+  ['#d3-name,label[for=d3-name]', 'Nom', 'Donnez un nom pour séparer des parois du même type, par exemple « Mur moellon » et « Mur annexe ». Même nom, même type et même orientation = une seule ligne CECB.'],
+  ['#d3-type,label[for=d3-type]', 'Type CECB', 'Ce qu\'il y a de l\'autre côté de la paroi : extérieur, terrain, local non chauffé, chauffé. « Hors enveloppe » la retire du calcul.'],
+  ['#d3-line', 'Tout l\'élément', 'Sélectionne tous les morceaux de la même ligne CECB.'],
+  ['#d3-all', 'Toute la façade', 'Sélectionne tous les murs de cette orientation, sur la même partie.'],
+  ['#d3-zone', 'Même nom', 'Sélectionne tous les murs qui portent ce nom.'],
+  ['#d3-def', 'Type par défaut', 'Oublie votre choix et reprend le type déduit des combles et du sous-sol.'],
+  ['#d3-clear', 'Désélectionner', 'Ferme la sélection sans rien changer.'],
+  ['#d3-plafoff', 'Couper ou non ce toit', 'Choisit si l\'enveloppe passe par le plancher des combles ou monte jusqu\'à ce toit.'],
+  ['[data-pick]', 'Sélectionner cette surface', 'Raccourci pour les surfaces horizontales, difficiles à cliquer dans la 3D.'],
+  // assistants
+  ['[data-cb="chauffés"]', 'Combles chauffés', 'L\'enveloppe suit le toit : les pans et les pignons sont comptés.'],
+  ['[data-cb=froids]', 'Combles non chauffés', 'L\'enveloppe passe par le plancher des combles. Le toit devient transparent et sort du calcul.'],
+  ['#wz-pz,label:has(#wz-pz)', 'Hauteur du plancher', 'Cote du plancher des combles par rapport au ±0.00. On peut aussi le glisser dans la 3D.'],
+  ['#wz-pz0', 'À l\'égout', 'Place le plancher au bas de chaque toit. Deux toits avec des égouts différents ont chacun le leur.'],
+  ['#wz-warm', 'Parties chauffées jusqu\'au toit', 'Cliquez les pans sous lesquels les combles sont habités. Le reste demeure froid.'],
+  ['#wz-warm0', 'Tout remettre froid', 'Annule les parties chauffées : tous les combles sont non chauffés.'],
+  ['#wz-div', 'Diviser le toit', '2 clics sur le toit, pour ensuite traiter chaque moitié séparément.', 'D'],
+  ['#wz-cb>summary', 'Combles', 'Dites si les combles sont chauffés. C\'est ce qui place le haut de l\'enveloppe thermique.'],
+  ['[data-ss=aucun]', 'Pas de sous-sol', 'La dalle du rez est directement contre le terrain.'],
+  ['[data-ss="non chauffé"]', 'Sous-sol non chauffé', 'L\'enveloppe s\'arrête au rez : sa dalle passe « contre non chauffé » et les murs dessous sortent du calcul.'],
+  ['[data-ss="chauffé"]', 'Sous-sol chauffé', 'L\'enveloppe descend jusqu\'au radier : les murs enterrés sont comptés « contre terrain ».'],
+  ['#wz-zb,label:has(#wz-zb)', 'Plancher du rez', 'Hauteur à laquelle l\'enveloppe s\'arrête, par rapport au ±0.00.'],
+  ['#wz-zr,label:has(#wz-zr)', 'Radier', 'Fond du sous-sol par rapport au ±0.00, par exemple −2.60. Vide : point bas du terrain.'],
+  ['#wz-pch,label:has(#wz-pch)', 'Partie chauffée ?', 'S\'applique au sous-sol partiel que vous allez tracer.'],
+  ['#wz-pz2', 'Fond de cette partie', 'Radier du sous-sol partiel, par rapport au ±0.00.'],
+  ['#wz-ssdraw', 'Tracer un sous-sol partiel', 'Cliquez le contour sur le sol dans la 3D, puis Entrée. Le reste du bâtiment ne change pas.'],
+  ['#wz-ss>summary', 'Sous-sol', 'Dites s\'il y a un sous-sol et s\'il est chauffé. C\'est ce qui place le bas de l\'enveloppe thermique.'],
+  ['#wz-xch,label:has(#wz-xch)', 'Extension chauffée ?', 'Chauffée : elle entre dans l\'enveloppe. Non chauffée (garage, véranda) : le mur derrière passe « contre non chauffé ».'],
+  ['#wz-xz', 'Hauteur du haut', 'Haut de l\'extension par rapport au ±0.00.'], ['#wz-xp', 'Pente du toit', '0 = toit plat. Avec une pente, le côté haut est contre le bâtiment.'],
+  ['#wz-xdraw', 'Tracer une extension', 'Pour une forme quelconque : cliquez les angles au sol dans la 3D, puis Entrée. Débordez un peu sur le bâtiment.'],
+  ['#wz-vol>summary', 'Volumes ajoutés / creusés', 'Tout ce qui manque dans la maquette swisstopo : extension, loggia, garage, volume en porte-à-faux.'],
+  ['[data-vol] [data-k=ch],[data-vol] label', 'Volume chauffé ?', 'Chauffé : il entre dans l\'enveloppe. Non chauffé : la façade derrière passe « contre non chauffé ».'],
+  ['[data-ssp] [data-k=ch],[data-ssp] label', 'Partie chauffée ?', 'Chauffée : murs et radier entrent dans l\'enveloppe.'],
+  ['[data-vol] [data-k=d]', 'Profondeur', 'Distance entre la façade d\'origine et la nouvelle, en m.'],
+  ['[data-vol] [data-k=zt]', 'Hauteur du haut', 'Haut du volume par rapport au ±0.00.'], ['[data-vol] [data-k=pente]', 'Pente du toit', '0 = toit plat. Avec une pente, le haut est contre le bâtiment.'],
+  ['[data-ssp] [data-k=z]', 'Radier', 'Fond de cette partie par rapport au ±0.00.'],
+  ['[data-vol] [data-k=del],[data-ssp] [data-k=del]', 'Supprimer', 'Retire ce volume. La façade et ses fenêtres reviennent en place.'],
+  // fenêtres dans la 3D
+  ['#w-end', 'Terminer', 'Quitte la pose de fenêtres et revient à la sélection.'],
+  ['#w-type,label[for=w-type]', 'Type posé au clic', 'Le type qui sera posé au prochain clic sur un mur ou un toit.'],
+  ['#w-nk,#w-nl,#w-nh,#w-new', 'Créer un type', 'Choisissez fenêtre, porte ou velux, tapez largeur × hauteur en m, puis « + type ».'],
+  ['[data-wk]', 'Type rapide', 'Prend le premier type de ce genre, ou en crée un aux dimensions courantes.'],
+  ['#w-edit>summary', 'Modifier les types', 'Changer une dimension ici corrige toutes les fenêtres de ce type.'],
+  ['#w-edit [data-k=kind]', 'Genre', 'Fenêtre, porte ou velux.'],
+  ['#w-sel-type', 'Changer de type', 'Remplace le type de la fenêtre sélectionnée.'], ['#w-del', 'Supprimer', 'Efface la sélection.', 'Suppr'],
+  ['#w-grp,label[for=w-grp]', 'Catégorie', 'Double vitrage, triple vitrage, etc. Chaque catégorie a ses propres valeurs U et g dans l\'onglet CECB.'],
+  ['#d3-legend [data-lg]', 'Légende', 'Cliquez pour sélectionner tout cet élément dans la 3D.', '', '+'],
+  ['#d3-cutbox>summary', 'Découpes des façades', 'Liste des coupes déjà faites : corrigez ici leur cote exacte ou supprimez-les.'],
+  ['#d3-cut-add', 'Niveau de découpe', 'Ajoute une coupe horizontale en tapant sa cote.'],
+  ['#d3-lines .lnm', 'Nom de la ligne', 'Renomme tout cet élément. Deux parois avec des noms différents font deux lignes CECB.'],
+  // 4 CECB
+  ['#cb-aff,label[for=cb-aff]', 'Affectation', 'Usage du bâtiment. Il fixe les conditions d\'utilisation dans l\'outil CECB.'],
+  ['#c-occ [data-k=pers],#c-occ label:has([data-k=pers])', 'Personnes', 'Nombre d\'habitants, demandé par l\'outil CECB.'],
+  ['#c-occ', 'Logements', 'Nombre de logements par taille, tel que demandé par l\'outil CECB.'],
+  ['[data-ug]', 'Année', 'Année de construction de ce groupe, ou année de sa rénovation. Le catalogue en déduit une valeur U probable.'],
+  ['[data-uf]', 'Type de construction', 'Précisez si vous le connaissez. Avec une année plus récente que l\'époque du type, une isolation est ajoutée selon l\'exigence de cette année-là.'],
+  ['#uc-fill', 'Remplir les U manquants', 'Propose une valeur pour les cases vides. Vos saisies ne changent pas. Ces valeurs sont des estimations : contrôlez-les.'],
+  ['#uc-all', 'Tout remplacer', 'Remplace toutes les valeurs U, y compris celles saisies à la main. Une confirmation est demandée.'],
+  ['#cb-reveal,label:has(#cb-reveal)', 'Embrasure', 'Profondeur entre le vitrage et le nu de la façade. Elle fait de l\'ombre sur la fenêtre.', '', '+'],
+  ['#cb-shade', 'Calculer l\'ombrage', 'Calcule pour chaque fenêtre l\'ombre du relief, des voisins, des avant-toits et de l\'embrasure. Il faut des fenêtres placées sur la 3D ou les plans.'],
+  ['#cb-pt [data-k=on]', 'Compter ce pont thermique', 'Décochez pour ne pas l\'exporter.'],
+];
+// titres et colonnes : [tableau ou zone (facultatif), début du texte, titre, explication]
+const TIPS_T = [
+  ['', 'Éléments CECB', 'Les lignes qui partiront dans l\'outil CECB : un élément par type, nom et orientation.'],
+  ['', 'Points à vérifier', 'Ce que la 3D ne permet pas de savoir. « Bloquant » : à régler avant l\'export.'],
+  ['', 'Contrôle : 3D brute', 'Surfaces de la maquette avant vos réglages, pour comparer.'],
+  ['', 'Détail par segment', 'Chaque morceau de façade avec sa longueur, sa hauteur et son terrain.'],
+  ['', 'Avancé', 'Corrections rarement utiles : terrain, longueurs de façade, remise à zéro.'],
+  ['', 'Ligne de terre', 'Altitude du terrain à chaque angle. Elle sépare le mur hors sol du mur enterré.'],
+  ['', 'Longueurs de façade', 'Si les plans donnent d\'autres cotes que la 3D, saisissez-les ici.'],
+  ['', 'Remise à zéro', 'Repart des réglages d\'origine.'],
+  ['#t-plans', 'Fenêtres et portes', 'Toutes les ouvertures du bâtiment, quelle que soit leur source. Leur surface est déduite des murs.'],
+  ['#t-plans', 'Types', 'Vos modèles de fenêtres. Un type = un nom et des dimensions.'],
+  ['#t-plans', 'Nombre par façade', 'Combien de fenêtres de chaque type par façade. La façon la plus rapide sans plan.'],
+  ['#t-plans', 'Liste détaillée', 'Une ligne par fenêtre. Tout y est modifiable.'],
+  ['', 'SRE par niveau', 'Surface de référence énergétique : surface des étages chauffés, murs extérieurs compris (SIA 380).'],
+  ['', 'Occupation', 'Habitants et logements, demandés par l\'outil CECB.'],
+  ['', 'Enveloppe : valeurs U', 'Valeur U et facteur b de chaque paroi. Les cases orange sont obligatoires.'],
+  ['#t-cecb', 'Fenêtres et portes', 'Valeurs par défaut des vitrages. Elles s\'appliquent à toutes les ouvertures, sauf catégorie réglée à part.'],
+  ['', 'Ponts thermiques', 'Longueurs calculées sur la 3D, valeurs Ψ courantes. À adapter au détail constructif.'],
+  ['', 'Voir le catalogue', 'Les valeurs U utilisées pour chaque époque de construction.'],
+  ['', '1 · Bâtiment', 'Commencez ici : cherchez l\'adresse.'], ['', '2 · Tuile 3D', 'La maquette 3D du quartier, gratuite, à télécharger chez swisstopo.'],
+  ['', 'Déroulement', 'Avancement de l\'analyse, de l\'adresse aux surfaces.'], ['', 'Dossier', 'Enregistrez votre travail pour le reprendre plus tard ou le passer à un collègue.'],
+  ['', 'Options', 'Terrain, modèle Excel et fichier CECB.'], ['', 'Bâtiment', 'Données du bâtiment reprises du registre fédéral (RegBL).'],
+  ['#uc-tab', 'Année', 'Année de construction ou de rénovation.'], ['#uc-tab', 'Typologie', 'Construction courante à cette époque.'],
+  ['', 'autre(s) hypoth', 'Hypothèses de moindre importance.'],
+  // colonnes
+  ['', 'Code', 'Repère de la ligne dans l\'outil CECB : Mu mur, To toit, Sx sol, Fe fenêtre, Po porte.'],
+  ['', 'Élément', 'Nom de la paroi, tel qu\'il apparaîtra dans l\'outil CECB.'], ['', 'Dénomination', 'Nom qui apparaîtra dans l\'outil CECB.'],
+  ['', 'Net m²', 'Surface sans les fenêtres et portes.'], ['', 'Brut m²', 'Surface avec les fenêtres et portes.'], ['', 'Ouvert. m²', 'Surface des fenêtres et portes à déduire.'],
+  ['', 'Type CECB', 'Ce qu\'il y a de l\'autre côté : extérieur, terrain, local non chauffé…'],
+  ['#c-win', 'Type', 'Fenêtre ou porte.'], ['#qw-types', 'Type', 'Nom court du modèle, par exemple F1.'], ['#d3-lines', 'Type', 'Ce qu\'il y a de l\'autre côté : extérieur, terrain, local non chauffé…'],
+  ['', 'Orient', 'Orientation de la paroi, calculée sur la 3D.'], ['', 'Long. m', 'Longueur au sol.'], ['', 'Hors-sol m²', 'Surface de mur au-dessus du terrain.'], ['', 'Surf. hors-sol', 'Surface de mur au-dessus du terrain.'],
+  ['', 'Surf. modèle', 'Surface dans la maquette swisstopo, partie sous terre comprise.'], ['', 'H moy', 'Surface hors sol divisée par la longueur.'], ['', 'Haut mur', 'Altitude du haut du mur.'], ['', 'Terrain m', 'Altitude moyenne du terrain au pied du mur.'],
+  ['', 'Pente °', 'Inclinaison du toit : 0° = plat.'], ['', 'Azimut', 'Direction du pan : 0° nord, 90° est, 180° sud, 270° ouest.'], ['', 'Pan', 'Un pan = une surface de toit plane.'],
+  ['', 'swissALTI3D', 'Terrain mesuré par swisstopo.'], ['', 'Retenu', 'Altitude utilisée pour le calcul. Modifiable.'], ['', 'Maquette 3D', 'Longueur mesurée dans la 3D.'], ['', 'Plans (cotes)', 'Longueur lue sur les plans.'], ['', 'Écart', 'Différence entre plans et 3D.'], ['', 'Angle', 'Angle du bâtiment.'], ['', 'Entre les façades', 'Les deux façades qui se touchent à cet angle.'],
+  ['', 'Genre', 'Fenêtre, porte ou velux.'], ['', 'Larg. m', 'Largeur de l\'ouverture dans le mur, cadre compris.'], ['', 'Haut. m', 'Hauteur de l\'ouverture dans le mur, cadre compris. Velux : le long de la pente.'],
+  ['', 'Niveau', 'Étage.'], ['', 'Façade', 'Façade qui porte cette ouverture ou cette coupe.'], ['', 'Catégorie', 'Double vitrage, triple vitrage, etc. Chaque catégorie a ses propres valeurs U et g.'], ['', 'Nb', 'Nombre de pièces identiques.'], ['', 'Note', 'Remarque libre.'], ['', 'ID', 'Numéro de l\'ouverture.'],
+  ['', 'Surface m²', 'Surface en m².'], ['', 'Surf. m²', 'Surface en m².'], ['', 'm²', 'Largeur × hauteur.'], ['', 'Statut', 'Seuls les niveaux chauffés comptent dans la SRE.'],
+  ['', 'Composition', 'Choisissez la construction : la valeur U est calculée couche par couche. Ép. = épaisseur totale mesurée ; + isol. = isolation ajoutée ensuite.'],
+  ['', 'U W/', 'Coefficient de transmission thermique. Plus il est bas, mieux la paroi isole.'],
+  ['', 'b', 'Facteur de réduction : 1 contre l\'extérieur, moins contre un local non chauffé ou le terrain, 0 contre un local chauffé.', '='],
+  ['', 'g', 'Part de l\'énergie solaire qui traverse le vitrage, de 0 à 1.', '='],
+  ['', 'Part vitrée', 'Surface de verre divisée par la surface de la fenêtre.'], ['', 'Ombrage', 'Facteur d\'ombrage : 1 = aucune ombre, 0 = toujours à l\'ombre.'],
+  ['', 'Longueur m', 'Calculée sur la 3D. Tapez une valeur pour la remplacer.'], ['', 'Ψ', 'Perte par mètre de pont thermique. Valeur courante selon l\'isolation du mur, modifiable.'],
+  ['', 'Horizon', 'Hauteur moyenne de ce qui cache le ciel devant la fenêtre.'], ['', 'Embr.', 'Profondeur de l\'embrasure utilisée.'], ['', 'Direct reçu', 'Part du soleil direct qui atteint la fenêtre.'], ['', 'Ciel visible', 'Part du ciel vue depuis la fenêtre.'], ['', 'Fenêtre', 'Fenêtre calculée.'], ['', 'l × h', 'Largeur × hauteur.'],
+  ['', 'Partie', 'Bande de façade entre deux coupes.'], ['', 'Dès la cote', 'Hauteur où commence cette partie, par rapport au ±0.00.'], ['', 'Depuis l\'angle', 'Position de la coupe depuis l\'angle gauche, vu de l\'extérieur.'], ['', 'Toiture', 'Prolonge la coupe sur le toit, jusqu\'à la façade d\'en face.'],
+];
+const TT = { on: true, t: 0, el: null, box: null };
+try{ TT.on = localStorage.getItem('m3d-bulles') !== '0'; }catch(e){ /* stockage indisponible */ }
+const ttTxt = (e) => [...e.childNodes].filter((n) => n.nodeName !== 'BUTTON').map((n) => n.textContent).join('').trim().replace(/\s+/g, ' ');
+function ttTitle(e){ const x = ttTxt(e); if(!x) return null;
+  const hit = (z) => TIPS_T.find((r) => (z ? r[0] && e.closest(r[0]) : !r[0]) && (r[3] === '=' ? x === r[1] : r[1].startsWith('autre') ? x.includes(r[1]) : x.startsWith(r[1])));
+  const r = hit(true) || hit(false); return r && { h: x.replace(/ · \d.*$/, ''), p: r[2] }; }
+function ttHead(e){ const td = e.closest('td'), tb = td && td.closest('table'), hr = tb && tb.tHead && tb.tHead.rows[tb.tHead.rows.length - 1]; if(!hr) return null;   // cellule : explication de sa colonne
+  let k = 0; for(const c of td.parentElement.cells){ if(c === td) break; k += c.colSpan; } let j = 0; for(const c of hr.cells){ if(k < j + c.colSpan) return ttTitle(c); j += c.colSpan; } return null; }
+function ttOwn(e){ if(e.hasAttribute('title')){ e.dataset.bulle = e.getAttribute('title'); e.removeAttribute('title'); if(e.dataset.bulle) e.setAttribute('aria-description', e.dataset.bulle); } return e.dataset.bulle || ''; }   // remplace l'infobulle du navigateur
+function ttFind(el){
+  for(let e = el; e && e !== document.body && e.nodeType === 1; e = e.parentElement){
+    const own = ttOwn(e), r = TIPS.find((x) => e.matches(x[0]));
+    if(r) return { el: e, h: r[1], p: r[2], k: r[3], own: r[4] === '+' ? own : '' };
+    if(own){ const t = e.matches('th,h2,h3,summary') ? ttTitle(e) : null; return t ? { el: e, h: t.h, p: t.p } : { el: e, p: own }; }
+    if(e.matches('th,h2,h3,summary')){ const t = ttTitle(e); if(t) return { el: e, h: t.h, p: t.p }; }
+    if(e.matches('td input,td select')){ const t = ttHead(e); if(t) return { el: e, h: t.h, p: t.p }; }
+    if(e.matches('canvas,svg,dialog,section,table')) return null;
+  } return null; }
+function ttHide(){ clearTimeout(TT.t); TT.el = null; if(TT.box && !TT.box.hidden){ try{ TT.box.hidePopover(); }catch(e){ /* sans popover */ } TT.box.hidden = true; } }
+function ttShow(r){
+  if(!r.el.isConnected) return; let b = TT.box; if(!b){ b = TT.box = document.createElement('div'); b.id = 'bulle'; b.setAttribute('role', 'tooltip'); b.setAttribute('popover', 'manual'); b.hidden = true; document.body.appendChild(b); }
+  b.innerHTML = `${r.h ? `<b>${esc(r.h)}</b>` : ''}${r.k ? `<kbd>${esc(r.k)}</kbd>` : ''}<p>${esc(r.p)}</p>${r.own ? `<p class="own">${esc(r.own)}</p>` : ''}<i></i>`;
+  b.hidden = false; try{ b.showPopover(); }catch(e){ /* déjà affichée ou non géré */ }
+  const q = r.el.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight, up = q.bottom + h + 14 > innerHeight && q.top > h + 14, cx = q.left + Math.min(q.width, 400) / 2;
+  const x = Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)); b.style.left = x + 'px'; b.style.top = (up ? q.top - h - 9 : q.bottom + 9) + 'px'; b.classList.toggle('up', up);
+  b.querySelector('i').style.left = Math.max(10, Math.min(w - 18, cx - x - 5)) + 'px'; }
+document.addEventListener('pointerover', (e) => { if(e.pointerType === 'touch' || e.buttons || !(e.target instanceof Element)) return; const r = ttFind(e.target);
+  if(!r || !TT.on){ ttHide(); return; } if(r.el === TT.el) return; const quick = TT.box && !TT.box.hidden; ttHide(); TT.el = r.el; TT.t = setTimeout(() => ttShow(r), quick ? 120 : 450); });
+document.documentElement.addEventListener('pointerleave', ttHide);
+['pointerdown', 'keydown', 'wheel'].forEach((ev) => document.addEventListener(ev, ttHide, { capture: true, passive: true })); addEventListener('scroll', ttHide, { capture: true, passive: true });
+// repère discret sur les titres et colonnes qui ont une explication
+let ttMk = 0; function ttMark(){ ttMk = 0; document.querySelectorAll('h2,h3,th').forEach((e) => { const on = !!ttTitle(e); if(e.classList.contains('hb') !== on) e.classList.toggle('hb', on); }); }
+new MutationObserver(() => { if(!ttMk) ttMk = setTimeout(ttMark, 400); }).observe(document.body, { childList: true, subtree: true });
+function ttSet(on){ TT.on = on; document.documentElement.classList.toggle('nobulle', !on); $('tt-on').checked = on; if(!on) ttHide(); try{ localStorage.setItem('m3d-bulles', on ? '1' : '0'); }catch(e){ /* non gardé */ } }
+$('tt-on').onchange = (e) => ttSet(e.target.checked); ttMark(); ttSet(TT.on); window.__m3d.ttFind = ttFind;
 const ANALYSIS_KEYS = ['extru', 'split', 'extend', 'keepNubs', 'corrL', 'z00', 'zBase', 'zRadier', 'groundLine', 'groundZ'];
 function undoCommit(){
   if(UNDO.busy) return; let st; try{ st = undoState(); }catch(ex){ return; }
